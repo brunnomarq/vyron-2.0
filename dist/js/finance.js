@@ -1,5 +1,5 @@
-import { getSupabaseClient, loginUrl } from './auth-client.js?v=6'
-import { openAttachments } from './library.js'
+import { getSupabaseClient, loginUrl } from './auth-client.js?v=9'
+import { openAttachments } from './library.js?v=9'
 import { dateKey } from './dates.js'
 import { countAccountLinks, financeError, fetchFinance, removeFinance, saveFinance } from './finance-data.js?v=8'
 import { escape, fields, formField, labels, readForm, types } from './finance-forms.js'

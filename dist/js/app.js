@@ -1,14 +1,15 @@
-import { getDatabaseName } from './auth-client.js?v=6'
-import { deleteTask, listTasks, readName, saveName, saveTask, updateTask } from './db.js?v=6'
+import { getDatabaseName } from './auth-client.js?v=9'
+import { deleteTask, listTasks, readName, saveName, saveTask, updateTask } from './db.js?v=9'
 import { dateKey, fromKey, moveAgenda } from './dates.js'
-import { mountFinance } from './finance.js?v=8'
-import { mountLibrary, openAttachments } from './library.js'
-import { mountEntries } from './entries.js'
-import { removeLocalTaskLinks } from './library-data.js'
+import { mountFinance } from './finance.js?v=9'
+import { mountLibrary, openAttachments } from './library.js?v=9'
+import { mountEntries } from './entries.js?v=9'
+import { removeLocalTaskLinks } from './library-data.js?v=9'
+import { mountThemeSettings } from './theme.js?v=9'
 import { icon } from './icons.js'
 import { agenda, dashboard, priorities, taskResults, tasksView } from './views.js'
 
-const routes = { dashboard: 'Dashboard', tarefas: 'Tarefas', agenda: 'Agenda', financeiro: 'Financeiro', arquivos: 'Biblioteca de arquivos', notas: 'Notas', estudos: 'Estudos', diario: 'Diário' }
+const routes = { dashboard: 'Dashboard', tarefas: 'Tarefas', agenda: 'Agenda', financeiro: 'Financeiro', arquivos: 'Biblioteca de arquivos', notas: 'Notas', estudos: 'Estudos', diario: 'Diário', configuracoes: 'Configurações' }
 const entryKinds = { notas: 'notes', estudos: 'study', diario: 'journal' }
 const taskRoutes = new Set(['dashboard', 'tarefas', 'agenda'])
 const view = document.querySelector('#view')
@@ -55,7 +56,9 @@ function updateResults() {
 }
 
 function render() {
-  if (route === 'financeiro') {
+  if (route === 'configuracoes') {
+    if (!view.querySelector('.theme-settings')) mountThemeSettings(view)
+  } else if (route === 'financeiro') {
     if (!view.querySelector('.finance')) mountFinance(view)
   } else if (route === 'arquivos') {
     if (!view.querySelector('.library')) mountLibrary(view)

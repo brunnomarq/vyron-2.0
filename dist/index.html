@@ -14,8 +14,10 @@
   <link rel="apple-touch-icon" href="./app-icons/apple-touch.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="./theme.css?v=9">
+  <script type="module" src="./js/theme.js?v=9"></script>
   <script type="module" src="./js/pwa.js"></script>
-  <script type="module" src="./js/app-entry.js?v=8"></script>
+  <script type="module" src="./js/app-entry.js?v=9"></script>
 </head>
 <body class="session-pending">
   <p id="access-message" role="status">Preparando seu espaço…</p>
@@ -34,6 +36,7 @@
       <a href="#notas" data-route="notas">Notas</a>
       <a href="#estudos" data-route="estudos">Estudos</a>
       <a href="#diario" data-route="diario">Diário</a>
+      <a href="#configuracoes" data-route="configuracoes"><span data-icon="settings"></span> Configurações</a>
     </nav>
     <div class="sidebar-bottom">
       <button id="profile" class="profile" type="button" aria-label="Editar nome do perfil">

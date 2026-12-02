@@ -1,6 +1,6 @@
-import { getSupabaseClient, loginUrl } from './auth-client.js?v=6'
+import { getSupabaseClient, loginUrl } from './auth-client.js?v=9'
 import { escape, options } from './finance-forms.js'
-import { accepts, categories, checked, clickDownload, deleteUserFile, formats, getFileLimits, rows, signedFile, sizeLabel, uploadUserFile } from './library-data.js'
+import { accepts, categories, checked, clickDownload, deleteUserFile, formats, getFileLimits, rows, signedFile, sizeLabel, uploadUserFile } from './library-data.js?v=9'
 
 const fileRows = client => rows(() => client.from('user_files').select().order('created_at', { ascending: false }).order('id'))
 const errorText = error => error instanceof Error ? error.message : 'Não foi possível concluir esta ação. Confira a conexão e tente novamente.'

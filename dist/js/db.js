@@ -1,4 +1,4 @@
-import { getDatabaseName } from './auth-client.js?v=6'
+import { getDatabaseName } from './auth-client.js?v=9'
 
 // Uma transação concluída confirma que a alteração já chegou ao banco.
 const database = new Promise((resolve, reject) => {

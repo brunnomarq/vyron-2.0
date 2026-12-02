@@ -1,8 +1,8 @@
-import { getSupabaseClient, loginUrl } from './auth-client.js?v=6'
+import { getSupabaseClient, loginUrl } from './auth-client.js?v=9'
 import { dateKey, fromKey, dayLabel } from './dates.js'
 import { escape } from './finance-forms.js'
-import { openAttachments } from './library.js'
-import { checked, rows } from './library-data.js'
+import { openAttachments } from './library.js?v=9'
+import { checked, rows } from './library-data.js?v=9'
 
 const labels = {
   notes: ['Notas', 'Nova nota'],

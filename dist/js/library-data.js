@@ -1,4 +1,4 @@
-import { getSupabaseClient } from './auth-client.js?v=6'
+import { getSupabaseClient } from './auth-client.js?v=9'
 import { supabaseUrl, supabasePublishableKey } from './auth-config.js?v=4'
 
 export const bucketName = 'vyron-files'
