@@ -1,0 +1,51 @@
+import { supabaseUrl, supabasePublishableKey } from './auth-config.js?v=4'
+
+export const authConfigured = Boolean(supabaseUrl || supabasePublishableKey)
+const protectedRoutes = new Set(['#dashboard', '#tarefas', '#agenda'])
+let databaseName = 'vyron'
+let authClient
+
+export function dashboardUrl(route = '#dashboard') {
+  const url = new URL('../', import.meta.url)
+  url.hash = protectedRoutes.has(route) ? route : '#dashboard'
+  return url
+}
+
+export function loginUrl({ mode, route, reason } = {}) {
+  const url = new URL('../login.html', import.meta.url)
+  if (mode) url.searchParams.set('modo', mode)
+  if (protectedRoutes.has(route)) url.searchParams.set('voltar', route)
+  if (reason) url.searchParams.set('motivo', reason)
+  return url
+}
+
+export function useAccountDatabase(accountId) {
+  databaseName = `vyron-account-${accountId}`
+}
+
+export function getDatabaseName() {
+  return databaseName
+}
+
+export function loadAuth() {
+  if (!authConfigured) return Promise.resolve(null)
+  if (!authClient) authClient = initializeAuth()
+  return authClient
+}
+
+async function initializeAuth() {
+  const url = new URL(supabaseUrl)
+  if (url.protocol !== 'https:' || !supabasePublishableKey.startsWith('sb_publishable_')) {
+    throw new Error('Configuração inválida para o login.')
+  }
+  const script = document.createElement('script')
+  script.src = new URL('../vendor/supabase-2.120.0.js', import.meta.url).href
+  await new Promise((resolve, reject) => {
+    script.onload = resolve
+    script.onerror = () => reject(new Error('O módulo de login não pôde ser carregado.'))
+    document.head.append(script)
+  })
+  return window.supabase.createClient(url.href, supabasePublishableKey, {
+    auth: { flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true },
+  }).auth
+}
