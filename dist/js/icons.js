@@ -1,4 +1,5 @@
 const paths = {
+  document: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 12h6m-6 4h6"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
   tasks: '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 4V2m6 2V2M8 13l2 2 5-5"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4m-5 3h18m-12 5h2m3 0h2"/>',

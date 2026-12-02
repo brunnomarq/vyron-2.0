@@ -82,5 +82,30 @@ begin
   end;
 end $$;
 
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '7c1cc4f2-fbc2-4f9b-9000-000000000002', true);
+do $$
+begin
+  if public.vyron_delete_investment('7c1cc4f2-fbc2-4f9b-9003-000000000001') then
+    raise exception 'another account removed the investment';
+  end if;
+end $$;
+
+select set_config('request.jwt.claim.sub', '7c1cc4f2-fbc2-4f9b-9000-000000000001', true);
+do $$
+begin
+  if not public.vyron_delete_investment('7c1cc4f2-fbc2-4f9b-9003-000000000001') then
+    raise exception 'owner could not remove the investment';
+  end if;
+  if exists (select from public.investments)
+    or exists (select from public.investment_transactions)
+    or exists (select from public.investment_performance)
+    or (select count(*) from public.financial_accounts) <> 2
+    or (select count(*) from public.financial_transfers) <> 1
+    or (select count(*) from public.financial_transactions) <> 2 then
+    raise exception 'removed records outside the investment or left records behind';
+  end if;
+end $$;
+
 rollback;
 select 'CRUD, vínculos e isolamento validados; registros de teste revertidos' as resultado;

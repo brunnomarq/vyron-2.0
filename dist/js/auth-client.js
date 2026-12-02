@@ -1,7 +1,7 @@
 import { supabaseUrl, supabasePublishableKey } from './auth-config.js?v=4'
 
 export const authConfigured = Boolean(supabaseUrl || supabasePublishableKey)
-const protectedRoutes = new Set(['#dashboard', '#tarefas', '#agenda', '#financeiro'])
+const protectedRoutes = new Set(['#dashboard', '#tarefas', '#agenda', '#financeiro', '#arquivos', '#notas', '#estudos', '#diario'])
 let databaseName = 'vyron'
 let supabaseClient
 

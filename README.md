@@ -66,3 +66,18 @@ O código de apresentação fica em `dist/js/finance-view.js`, `dist/js/finance-
 - O saldo de um investimento usa a última avaliação manual de fim de dia e os movimentos posteriores. Antes da primeira avaliação, o sistema usa o valor inicial e os movimentos registrados. No dia da avaliação, o saldo informado precisa incluir todos os movimentos daquele dia.
 - O rendimento acumulado é o saldo mais as retiradas menos os aportes. O rendimento mensal compara esse resultado ao do fim do mês anterior. A rentabilidade simples divide o ganho acumulado pelos aportes brutos. O resultado realizado é o valor que você informa ao registrar uma retirada.
 - A simulação converte a taxa anual efetiva para o intervalo de capitalização e usa uma base de 365 dias. O resultado líquido aparece quando você informa a alíquota total sobre o ganho. Avaliações da carteira são manuais.
+
+## Arquivos e instalação
+
+Em **Arquivos**, escolha a categoria e envie um ou vários arquivos pelo botão ou arrastando-os para a área de envio. O Supabase aceita PDF, DOCX, XLSX, PPTX, TXT, PNG, JPEG e WEBP. O limite inicial é de 6 MiB por arquivo e a tela consulta o limite real do bucket. Para um envio interrompido, selecione o mesmo arquivo novamente. A assinatura SHA-256 evita criar duas cópias do mesmo conteúdo na mesma conta.
+
+Use **Anexos** em uma tarefa salva, nota, registro de estudo, diário ou item financeiro. O vínculo aponta para o arquivo na biblioteca. Excluir o arquivo remove seus vínculos. As tarefas continuam no navegador em que foram criadas, enquanto seus arquivos e vínculos são privados no Supabase.
+
+Aplique `20261202000300_file_library.sql` depois das migrações do Financeiro. Ela cria o bucket privado `vyron-files`, as tabelas de arquivos, categorias, registros pessoais e anexos e as políticas por usuário. O conteúdo fica no Storage. O banco guarda os metadados. Execute `node --test tests/*.test.mjs` para conferir formatos, assinaturas, ícones e regressões conhecidas.
+
+- **Android:** abra o VYRON no Chrome, toque em **Instalar VYRON** ou use a opção de instalação no menu do navegador.
+- **iPhone/iPad:** no Safari, toque em **Compartilhar → Adicionar à Tela de Início → Adicionar**.
+- **Windows e Linux:** no Chrome ou Edge, use **Instalar VYRON** na barra de endereço ou no menu.
+- **macOS:** no Chrome ou Edge, use a instalação do navegador. No Safari compatível, use **Arquivo → Adicionar ao Dock**.
+
+O service worker oferece uma tela offline e recursos estáticos. Dados financeiros, arquivos e resultados autenticados são buscados pela sessão do VYRON e ficam fora do cache offline. Por isso, a abertura a frio sem internet mostra uma tela de reconexão.

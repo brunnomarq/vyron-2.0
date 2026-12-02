@@ -1,4 +1,4 @@
-import { authConfigured, dashboardUrl, loadAuth, loginUrl } from './auth-client.js?v=5'
+import { authConfigured, dashboardUrl, loadAuth, loginUrl } from './auth-client.js?v=6'
 
 const screens = {
   entrar: ['Entrar no VYRON', 'Use seu e-mail e sua senha para abrir seu espaço.', 'Entrar'],

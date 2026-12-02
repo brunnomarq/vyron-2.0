@@ -1,6 +1,7 @@
-import { getSupabaseClient, loginUrl } from './auth-client.js?v=5'
+import { getSupabaseClient, loginUrl } from './auth-client.js?v=6'
+import { openAttachments } from './library.js'
 import { dateKey } from './dates.js'
-import { financeError, fetchFinance, removeFinance, saveFinance } from './finance-data.js'
+import { countAccountLinks, financeError, fetchFinance, removeFinance, saveFinance } from './finance-data.js?v=8'
 import { escape, fields, formField, labels, readForm, types } from './finance-forms.js'
 import { brl, simulateFixed } from './finance-model.js'
 import { financeView } from './finance-view.js'
@@ -139,13 +140,22 @@ export function mountFinance(view) {
 
   function openDelete(mode, record, trigger) {
     dialog.close()
-    modal('Excluir registro?', '<p>A exclusão altera o histórico e pode recalcular os saldos.</p><p class="fin-error" role="alert" data-fin-form-error></p>' +
-      '<div class="fin-actions"><button class="secondary" type="button" data-fin-cancel>Voltar</button><button class="primary" type="button" data-fin-confirm>Confirmar exclusão</button></div>')
+    const blocked = mode === 'account' && countAccountLinks(data, record.id) > 0
+    const title = mode === 'investment' ? 'Excluir investimento?' : mode === 'account' ? 'Excluir conta?' : 'Excluir registro?'
+    let message = 'A exclusão altera o histórico e pode recalcular os saldos.'
+    if (blocked) {
+      message = 'Esta conta tem movimentações vinculadas. Mova ou remova receitas, despesas, transferências e operações de investimento que usam esta conta antes de excluí-la.'
+    } else if (mode === 'investment') {
+      message = 'A exclusão de <strong>' + escape(record.name) + '</strong> também apaga seus aportes, retiradas e avaliações. Os saldos serão recalculados.'
+    }
+    modal(title, '<p>' + message + '</p><p class="fin-error" role="alert" data-fin-form-error></p>' +
+      '<div class="fin-actions"><button class="secondary" type="button" data-fin-cancel>Voltar</button>' +
+      (blocked ? '' : '<button class="primary" type="button" data-fin-confirm>Confirmar exclusão</button>') + '</div>')
     dialog.querySelector('[data-fin-cancel]').addEventListener('click', () => {
       dialog.close()
       openEditor(mode, record, trigger)
     })
-    dialog.querySelector('[data-fin-confirm]').addEventListener('click', async event => {
+    dialog.querySelector('[data-fin-confirm]')?.addEventListener('click', async event => {
       const button = event.currentTarget
       const buttons = [...dialog.querySelectorAll('button')]
       buttons.forEach(element => { element.disabled = true })
@@ -154,10 +164,10 @@ export function mountFinance(view) {
       try {
         await removeFinance(client, types[mode], record.id)
         dialog.close()
-        report('Registro excluído.')
+        report(mode === 'investment' ? 'Investimento e histórico excluídos.' : 'Registro excluído.')
         await load()
       } catch (error) {
-        formMessage(dialog, financeError(error))
+        formMessage(dialog, financeError(error, mode))
       } finally {
         saving = false
         buttons.forEach(element => { element.disabled = false })
@@ -206,6 +216,7 @@ export function mountFinance(view) {
       render()
       content.querySelector('[data-fin-section="' + section + '"]')?.focus()
     }
+    if (action.finAttachment) openAttachments(action.finAttachment, action.id)
     if (action.finNew) openEditor(action.finNew, null, button)
     if (action.finEdit) {
       const key = action.finEdit === 'simulation' ? 'investments' : types[action.finEdit]
