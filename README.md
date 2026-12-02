@@ -46,3 +46,23 @@ Com a configuração vazia, o painel informa que o login aguarda ativação, e o
 O perfil, as tarefas e suas datas de conclusão ficam no IndexedDB. Os dados persistem ao recarregar a página no mesmo perfil do navegador. O VYRON começa com uma base vazia. Sincronização entre aparelhos e os demais módulos pertencem às próximas etapas.
 
 Após ativar o login, cada conta usa seu próprio banco local no navegador. Os registros do modo anterior ficam no banco local original e serão acessíveis pelo modo anterior até uma etapa de importação. O login autentica a conta no Supabase, enquanto as tarefas continuam no navegador.
+
+## Financeiro
+
+A aba **Financeiro** tem três telas. **Visão geral** consolida o dinheiro disponível e o saldo da carteira. **Financeiro pessoal** reúne contas, entradas, saídas e transferências. **Investimentos** reúne aplicações, aportes, retiradas, avaliações informadas e simulações prefixadas.
+
+### Ativação e desenvolvimento
+
+1. Use o mesmo projeto Supabase configurado em `dist/js/auth-config.js`.
+2. Em uma instalação nova, aplique em ordem os dois arquivos de `supabase/migrations/`. No painel do projeto atual, a aplicação foi feita pelo **SQL Editor**. Se usar o CLI em um banco já atualizado manualmente, concilie o histórico antes de fazer `db push`.
+3. Abra o VYRON e entre com a sua conta. Em **Financeiro pessoal**, crie uma conta antes de cadastrar lançamentos. Selecionar uma conta de origem no primeiro aporte desconta o valor de seu saldo.
+4. Para verificar o módulo, execute `node --test tests/finance.test.mjs`. Em uma base com as migrações aplicadas, `tests/finance-rls.sql` testa gravação, leitura e isolamento com duas identidades de teste, em uma transação revertida ao final.
+
+O código de apresentação fica em `dist/js/finance-view.js`, `dist/js/finance-forms.js` e `dist/finance.css`. `dist/js/finance.js` coordena os formulários, a navegação e o carregamento da área. `dist/js/finance-data.js` usa a sessão Supabase já aberta pelo login. `dist/js/finance-model.js` calcula os indicadores em centavos.
+
+### Como os indicadores são calculados
+
+- O saldo disponível soma saldos iniciais e movimentações concluídas. Lançamentos pendentes aparecem em indicadores próprios. Transferências debitam uma conta e creditam outra. Aportes e retiradas movem valores entre as contas e a carteira.
+- O saldo de um investimento usa a última avaliação manual de fim de dia e os movimentos posteriores. Antes da primeira avaliação, o sistema usa o valor inicial e os movimentos registrados. No dia da avaliação, o saldo informado precisa incluir todos os movimentos daquele dia.
+- O rendimento acumulado é o saldo mais as retiradas menos os aportes. O rendimento mensal compara esse resultado ao do fim do mês anterior. A rentabilidade simples divide o ganho acumulado pelos aportes brutos. O resultado realizado é o valor que você informa ao registrar uma retirada.
+- A simulação converte a taxa anual efetiva para o intervalo de capitalização e usa uma base de 365 dias. O resultado líquido aparece quando você informa a alíquota total sobre o ganho. Avaliações da carteira são manuais.

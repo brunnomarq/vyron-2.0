@@ -1,10 +1,11 @@
-import { getDatabaseName } from './auth-client.js?v=4'
-import { deleteTask, listTasks, readName, saveName, saveTask, updateTask } from './db.js?v=4'
+import { getDatabaseName } from './auth-client.js?v=5'
+import { deleteTask, listTasks, readName, saveName, saveTask, updateTask } from './db.js?v=5'
 import { dateKey, fromKey, moveAgenda } from './dates.js'
+import { mountFinance } from './finance.js?v=5'
 import { icon } from './icons.js'
 import { agenda, dashboard, priorities, taskResults, tasksView } from './views.js'
 
-const routes = { dashboard: 'Dashboard', tarefas: 'Tarefas', agenda: 'Agenda' }
+const routes = { dashboard: 'Dashboard', tarefas: 'Tarefas', agenda: 'Agenda', financeiro: 'Financeiro' }
 const view = document.querySelector('#view')
 const taskDialog = document.querySelector('#task-dialog')
 const deleteDialog = document.querySelector('#delete-dialog')
@@ -17,6 +18,7 @@ let route = 'dashboard'
 let tasks = []
 let name = ''
 let ready = false
+let taskStorageFailed = false
 let editingId = null
 let deletingId = null
 let status = 'all'
@@ -48,7 +50,12 @@ function updateResults() {
 }
 
 function render() {
-  if (!ready) return
+  if (route === 'financeiro') {
+    if (!view.querySelector('.finance')) mountFinance(view)
+  } else if (!ready) {
+    if (taskStorageFailed) view.innerHTML = '<section class="panel empty" role="alert"><strong>Não foi possível abrir seus dados</strong><p>Permita o armazenamento neste navegador e recarregue a página.</p></section>'
+    return
+  }
   const now = new Date()
   if (route === 'dashboard') view.innerHTML = dashboard(tasks, name, now)
   if (route === 'tarefas') {
@@ -70,6 +77,8 @@ function navigate() {
     else link.removeAttribute('aria-current')
   }
   render()
+  document.querySelector('#new-task').hidden = route === 'financeiro'
+  document.querySelector('#local-data').hidden = route === 'financeiro'
   window.scrollTo(0, 0)
 }
 
@@ -261,7 +270,8 @@ try {
   await refresh()
 } catch {
   ready = false
-  view.innerHTML = '<section class="panel empty" role="alert"><strong>Não foi possível abrir seus dados</strong><p>Permita o armazenamento neste navegador e recarregue a página.</p></section>'
+  taskStorageFailed = true
+  render()
   for (const id of ['#new-task', '#profile']) document.querySelector(id).disabled = true
 } finally {
   view.setAttribute('aria-busy', 'false')

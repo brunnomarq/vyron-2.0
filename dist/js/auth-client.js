@@ -1,9 +1,9 @@
 import { supabaseUrl, supabasePublishableKey } from './auth-config.js?v=4'
 
 export const authConfigured = Boolean(supabaseUrl || supabasePublishableKey)
-const protectedRoutes = new Set(['#dashboard', '#tarefas', '#agenda'])
+const protectedRoutes = new Set(['#dashboard', '#tarefas', '#agenda', '#financeiro'])
 let databaseName = 'vyron'
-let authClient
+let supabaseClient
 
 export function dashboardUrl(route = '#dashboard') {
   const url = new URL('../', import.meta.url)
@@ -27,13 +27,17 @@ export function getDatabaseName() {
   return databaseName
 }
 
-export function loadAuth() {
+export function getSupabaseClient() {
   if (!authConfigured) return Promise.resolve(null)
-  if (!authClient) authClient = initializeAuth()
-  return authClient
+  if (!supabaseClient) supabaseClient = initializeClient()
+  return supabaseClient
 }
 
-async function initializeAuth() {
+export async function loadAuth() {
+  return (await getSupabaseClient())?.auth ?? null
+}
+
+async function initializeClient() {
   const url = new URL(supabaseUrl)
   if (url.protocol !== 'https:' || !supabasePublishableKey.startsWith('sb_publishable_')) {
     throw new Error('Configuração inválida para o login.')
@@ -47,5 +51,5 @@ async function initializeAuth() {
   })
   return window.supabase.createClient(url.href, supabasePublishableKey, {
     auth: { flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true },
-  }).auth
+  })
 }
