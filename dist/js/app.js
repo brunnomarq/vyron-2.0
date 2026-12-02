@@ -5,6 +5,7 @@ import { mountFinance } from './finance.js?v=9'
 import { mountLibrary, openAttachments } from './library.js?v=9'
 import { mountEntries } from './entries.js?v=9'
 import { removeLocalTaskLinks } from './library-data.js?v=9'
+import { mountPushSettings } from './push.js?v=10'
 import { mountThemeSettings } from './theme.js?v=9'
 import { icon } from './icons.js'
 import { agenda, dashboard, priorities, taskResults, tasksView } from './views.js'
@@ -57,7 +58,10 @@ function updateResults() {
 
 function render() {
   if (route === 'configuracoes') {
-    if (!view.querySelector('.theme-settings')) mountThemeSettings(view)
+    if (!view.querySelector('.theme-settings')) {
+      mountThemeSettings(view)
+      mountPushSettings(view)
+    }
   } else if (route === 'financeiro') {
     if (!view.querySelector('.finance')) mountFinance(view)
   } else if (route === 'arquivos') {

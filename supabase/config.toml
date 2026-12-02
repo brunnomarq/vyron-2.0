@@ -1,0 +1,4 @@
+project_id = "vyron"
+
+[functions.vyron-push]
+verify_jwt = false

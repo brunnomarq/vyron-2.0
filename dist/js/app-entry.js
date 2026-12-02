@@ -14,7 +14,7 @@ function returnToLogin() {
 async function openApp() {
   if (!authConfigured) {
     document.body.classList.remove('session-pending')
-    await import('./app.js?v=9')
+    await import('./app.js?v=10')
     return
   }
 
@@ -39,7 +39,7 @@ async function openApp() {
     returnToLogin()
   })
   useAccountDatabase(user.id)
-  await import('./app.js?v=9')
+  await import('./app.js?v=10')
   if (leaving) return
   // Prevent the back button from restoring a rendered private page from its cache.
   window.addEventListener('pagehide', () => document.body.classList.add('session-pending'))
@@ -52,6 +52,10 @@ async function openApp() {
     logout.disabled = true
     logout.textContent = 'Saindo…'
     try {
+      await Promise.race([
+        import('./push.js?v=10').then(module => module.stopDevicePush()).catch(() => {}),
+        new Promise(resolve => setTimeout(resolve, 1500)),
+      ])
       const { error } = await auth.signOut({ scope: 'local' })
       if (error) throw error
       if (!leaving) returnToLogin()
