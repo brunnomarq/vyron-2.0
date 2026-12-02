@@ -32,12 +32,26 @@ export async function saveFinance(client, key, values, id, editing) {
 }
 
 export async function removeFinance(client, key, id) {
+  if (key === 'investments') {
+    const removed = check(await client.rpc('vyron_delete_investment', { target_id: id }))
+    if (!removed) throw new Error('Este investimento já foi excluído ou não está disponível.')
+    return
+  }
   return check(await client.from(tables[key]).delete().eq('id', id).select('id').single())
 }
 
-export function financeError(error) {
+export function countAccountLinks(data, id) {
+  return data.transactions.filter(row => row.account_id === id).length +
+    data.transfers.filter(row => row.from_account_id === id || row.to_account_id === id).length +
+    data.investments.filter(row => row.source_account_id === id).length +
+    data.flows.filter(row => row.account_id === id).length
+}
+
+export function financeError(error, mode) {
   if (['PGRST205', '42P01'].includes(error.code)) return 'O Financeiro ainda precisa ser ativado no banco de dados.'
-  if (error.code === '23503') return 'O registro está ligado a outro lançamento. Confira os vínculos e tente novamente.'
+  if (error.code === 'PGRST202' && mode === 'investment') return 'A exclusão de investimentos ainda precisa ser ativada no banco de dados.'
+  if (error.code === '23503' && mode === 'account') return 'Esta conta tem movimentações vinculadas. Mova ou remova esses registros antes de excluir a conta.'
+  if (error.code === '23503') return 'Há registros vinculados. Atualize os dados e confira os vínculos antes de tentar novamente.'
   if (error.code === '23505') return 'Já existe uma atualização para este investimento nesta data. Edite o registro no histórico.'
   if (error.code === '42501' || error.code === 'PGRST301') return 'Você não tem acesso a este registro. Entre novamente e tente de novo.'
   if (error.code === '23514') return 'Confira os valores, as datas e as contas vinculadas.'

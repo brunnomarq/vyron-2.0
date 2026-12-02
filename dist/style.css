@@ -344,3 +344,8 @@ dialog select { appearance: none; padding-right: 25px; background-image: linear-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; }
 }
+
+.offline-page { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+.offline-card { max-width: 400px; padding: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
+.login-install { text-align: center; margin-block: 12px; }
+@media (max-width: 720px) { .workspace { padding-bottom: env(safe-area-inset-bottom); } .sidebar { padding-top: max(10px, env(safe-area-inset-top)); } }

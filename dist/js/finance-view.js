@@ -16,6 +16,8 @@ const group = (name, body) => `<section class="fin-panel"><h2>${name}</h2>${body
 const empty = text => `<p class="fin-empty">${text}</p>`
 const actions = content => '<div class="fin-actions">' + content.join('') + '</div>'
 const edit = (mode, row, label = 'Editar') => `<button class="secondary" type="button" data-fin-edit="${mode}" data-id="${escape(row.id)}">${label}</button>`
+const attachment = (kind, row) => '<button class="secondary" type="button" data-fin-attachment="' + kind + '" data-id="' + escape(row.id) + '">Anexos</button>'
+const attachmentKind = { income: 'finance', expense: 'finance', transfer: 'transfer' }
 const accountName = (data, id) => data.accounts.find(row => row.id === id)?.name ?? '—'
 const investmentName = (data, id) => data.investments.find(row => row.id === id)?.name ?? '—'
 const eventDate = (a, b) => b.date.localeCompare(a.date)
@@ -99,7 +101,7 @@ function history(rows, data, investment = false) {
     const result = row.realized_cents == null ? '' : ' · Resultado realizado: ' + brl(row.realized_cents)
     return `<li><div><strong>${escape(title)}</strong><small>${escape(metadata)}</small>
       ${notes ? '<small>' + escape(notes) + '</small>' : ''}${result ? '<small>' + escape(result.slice(3)) + '</small>' : ''}</div>
-      <div><strong>${brl(row.amount_cents ?? row.value_cents)}</strong>${edit(row.kind === 'initial' ? 'investment' : row.kind, row)}</div></li>`
+      <div><strong>${brl(row.amount_cents ?? row.value_cents)}</strong>${edit(row.kind === 'initial' ? 'investment' : row.kind, row)}${attachmentKind[row.kind] ? attachment(attachmentKind[row.kind], row) : ''} </div></li>`
   }).join('') + '</ul>'
 }
 
@@ -147,7 +149,7 @@ function investmentView(data, filters, period) {
   const current = portfolio(data, period.through, period.before)
   const positions = current.positions.filter(row => row.start_date <= period.through)
   const rows = positions.map(row => {
-    const buttons = [edit('investment', row), row.rate_type === 'fixed' ? edit('simulation', row, 'Simular rendimento') : '']
+    const buttons = [edit('investment', row), attachment('investment', row), row.rate_type === 'fixed' ? edit('simulation', row, 'Simular rendimento') : '']
     return `<li><div><strong>${escape(row.name)}</strong><small>${escape(row.kind)} · ${escape(row.institution)} · ${escape(row.liquidity)}</small>
       <small>Aportes: ${brl(row.deposits)} · mês: ${brl(row.monthlyGain)} · rentabilidade simples: ${percent(row.rate)}</small>
       <small> ${row.latest ? 'Último saldo informado em ' + dates(row.latest) : 'Saldo calculado pelos movimentos'} · rendimento acumulado: ${brl(row.gain)}</small>

@@ -1,4 +1,4 @@
-import { authConfigured, loadAuth, loginUrl, useAccountDatabase } from './auth-client.js?v=5'
+import { authConfigured, loadAuth, loginUrl, useAccountDatabase } from './auth-client.js?v=6'
 
 const login = document.querySelector('#open-login')
 const logout = document.querySelector('#sign-out')
@@ -6,13 +6,15 @@ const accessMessage = document.querySelector('#access-message')
 
 function returnToLogin() {
   document.body.classList.add('session-pending')
+  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close())
+  document.querySelector('#view').replaceChildren()
   location.replace(loginUrl({ route: location.hash, reason: 'sessao' }))
 }
 
 async function openApp() {
   if (!authConfigured) {
     document.body.classList.remove('session-pending')
-    await import('./app.js?v=5')
+    await import('./app.js?v=8')
     return
   }
 
@@ -37,7 +39,7 @@ async function openApp() {
     returnToLogin()
   })
   useAccountDatabase(user.id)
-  await import('./app.js?v=5')
+  await import('./app.js?v=8')
   if (leaving) return
   // Prevent the back button from restoring a rendered private page from its cache.
   window.addEventListener('pagehide', () => document.body.classList.add('session-pending'))
@@ -63,5 +65,7 @@ async function openApp() {
 }
 
 openApp().catch(() => {
-  accessMessage.textContent = 'Não foi possível abrir o VYRON. Recarregue a página para tentar novamente.'
+  accessMessage.textContent = navigator.onLine
+    ? 'Não foi possível abrir o VYRON. Recarregue a página para tentar novamente.'
+    : 'Sem conexão. Conecte-se à internet para acessar o VYRON.'
 })

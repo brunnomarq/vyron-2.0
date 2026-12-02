@@ -1,11 +1,16 @@
-import { getDatabaseName } from './auth-client.js?v=5'
-import { deleteTask, listTasks, readName, saveName, saveTask, updateTask } from './db.js?v=5'
+import { getDatabaseName } from './auth-client.js?v=6'
+import { deleteTask, listTasks, readName, saveName, saveTask, updateTask } from './db.js?v=6'
 import { dateKey, fromKey, moveAgenda } from './dates.js'
-import { mountFinance } from './finance.js?v=5'
+import { mountFinance } from './finance.js?v=8'
+import { mountLibrary, openAttachments } from './library.js'
+import { mountEntries } from './entries.js'
+import { removeLocalTaskLinks } from './library-data.js'
 import { icon } from './icons.js'
 import { agenda, dashboard, priorities, taskResults, tasksView } from './views.js'
 
-const routes = { dashboard: 'Dashboard', tarefas: 'Tarefas', agenda: 'Agenda', financeiro: 'Financeiro' }
+const routes = { dashboard: 'Dashboard', tarefas: 'Tarefas', agenda: 'Agenda', financeiro: 'Financeiro', arquivos: 'Biblioteca de arquivos', notas: 'Notas', estudos: 'Estudos', diario: 'Diário' }
+const entryKinds = { notas: 'notes', estudos: 'study', diario: 'journal' }
+const taskRoutes = new Set(['dashboard', 'tarefas', 'agenda'])
 const view = document.querySelector('#view')
 const taskDialog = document.querySelector('#task-dialog')
 const deleteDialog = document.querySelector('#delete-dialog')
@@ -52,6 +57,10 @@ function updateResults() {
 function render() {
   if (route === 'financeiro') {
     if (!view.querySelector('.finance')) mountFinance(view)
+  } else if (route === 'arquivos') {
+    if (!view.querySelector('.library')) mountLibrary(view)
+  } else if (Object.hasOwn(entryKinds, route)) {
+    if (!view.querySelector('[data-entries="' + entryKinds[route] + '"]')) mountEntries(view, entryKinds[route], route)
   } else if (!ready) {
     if (taskStorageFailed) view.innerHTML = '<section class="panel empty" role="alert"><strong>Não foi possível abrir seus dados</strong><p>Permita o armazenamento neste navegador e recarregue a página.</p></section>'
     return
@@ -77,8 +86,8 @@ function navigate() {
     else link.removeAttribute('aria-current')
   }
   render()
-  document.querySelector('#new-task').hidden = route === 'financeiro'
-  document.querySelector('#local-data').hidden = route === 'financeiro'
+  document.querySelector('#new-task').hidden = !taskRoutes.has(route)
+  document.querySelector('#local-data').hidden = !taskRoutes.has(route)
   window.scrollTo(0, 0)
 }
 
@@ -99,6 +108,7 @@ function editTask(task, due = '') {
   setFormError(taskForm)
   document.querySelector('#task-heading').textContent = task ? 'Editar tarefa' : 'Nova tarefa'
   document.querySelector('#ask-delete').hidden = !task
+  document.querySelector('#task-attachments').hidden = !task
   for (const field of ['title', 'description', 'category', 'due', 'priority']) {
     if (task) taskForm.elements[field].value = task[field]
   }
@@ -236,6 +246,13 @@ taskForm.addEventListener('submit', event => {
   submit(taskForm, taskDialog, operation, existing ? 'Tarefa atualizada.' : 'Tarefa criada.')
 })
 
+document.querySelector('#task-attachments').addEventListener('click', () => {
+  if (editingId) {
+    taskDialog.close()
+    openAttachments('task', editingId)
+  }
+})
+
 document.querySelector('#ask-delete').addEventListener('click', () => {
   const task = findTask(editingId)
   if (!task) return
@@ -248,8 +265,10 @@ document.querySelector('#ask-delete').addEventListener('click', () => {
 document.querySelector('#delete-form').addEventListener('submit', event => {
   event.preventDefault()
   submit(event.currentTarget, deleteDialog, async () => {
-    await deleteTask(deletingId)
+    const id = deletingId
+    await deleteTask(id)
     taskDialog.close()
+    removeLocalTaskLinks(id).catch(() => setTimeout(() => notify('Tarefa excluída. A desvinculação dos arquivos ficou pendente.', true), 0))
   }, 'Tarefa excluída.')
 })
 
