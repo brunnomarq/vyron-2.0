@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#090d16">
+  <title>Entrar · VYRON</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./auth.css">
+  <script type="module" src="./js/login.js?v=4"></script>
+</head>
+<body class="login-page">
+  <main class="login-layout">
+    <section class="login-card" aria-labelledby="login-title">
+      <a class="brand" href="./" aria-label="VYRON, início">
+        <img src="./icon.svg" width="40" height="40" alt="">
+        <span><strong>VYRON</strong><small>PERSONAL OS</small></span>
+      </a>
+      <h1 id="login-title">Entrar no VYRON</h1>
+      <p class="login-description" id="login-description">Use seu e-mail e sua senha para abrir seu espaço.</p>
+      <form id="login-form" aria-busy="true">
+        <fieldset disabled>
+          <div id="email-field">
+            <label for="login-email">E-mail</label>
+            <input id="login-email" name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required>
+          </div>
+          <div id="password-field">
+            <label for="login-password">Senha</label>
+            <div class="password-input">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+              <button id="password-visibility" class="secondary" type="button" aria-pressed="false">Mostrar</button>
+            </div>
+          </div>
+          <button class="primary login-submit" type="submit">Entrar</button>
+        </fieldset>
+      </form>
+      <p id="login-status" class="login-status" role="status">Verificando disponibilidade…</p>
+      <p id="login-error" class="login-status login-error" role="alert" hidden></p>
+      <nav class="login-links" aria-label="Opções de acesso">
+        <a id="login-back" href="./login.html" hidden>Voltar para entrar</a>
+        <a id="login-sign-up" href="?modo=cadastro">Criar conta</a>
+        <a id="login-reset" href="?modo=recuperar">Esqueci minha senha</a>
+      </nav>
+      <a id="local-back" class="login-local" href="./" hidden>Voltar ao Dashboard</a>
+      <noscript><p>Ative o JavaScript para usar o login.</p></noscript>
+    </section>
+  </main>
+</body>
+</html>
