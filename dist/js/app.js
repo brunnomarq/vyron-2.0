@@ -288,7 +288,35 @@ profileForm.addEventListener('submit', event => {
 changes?.addEventListener('message', () => {
   if (ready) refresh().catch(() => notify('Não foi possível atualizar os dados desta aba.', true))
 })
-window.addEventListener('hashchange', navigate)
+const menuToggle = document.querySelector('#menu-toggle')
+const navigation = document.querySelector('#primary-navigation')
+const mobileNavigation = window.matchMedia('(max-width: 800px)')
+
+function setMenuOpen(open) {
+  menuToggle.setAttribute('aria-expanded', String(open))
+  menuToggle.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu')
+}
+
+function closeMenu() {
+  if (menuToggle.getAttribute('aria-expanded') !== 'true') return
+  if (mobileNavigation.matches && navigation.contains(document.activeElement)) menuToggle.focus()
+  setMenuOpen(false)
+}
+
+menuToggle.addEventListener('click', () => {
+  setMenuOpen(menuToggle.getAttribute('aria-expanded') !== 'true')
+})
+navigation.addEventListener('click', event => {
+  if (event.target.closest('[data-route]')) closeMenu()
+})
+document.querySelector('.sidebar').addEventListener('keydown', event => {
+  if (event.key === 'Escape' && mobileNavigation.matches) closeMenu()
+})
+mobileNavigation.addEventListener('change', closeMenu)
+window.addEventListener('hashchange', () => {
+  closeMenu()
+  navigate()
+})
 navigate()
 
 try {

@@ -38,9 +38,29 @@ iframe.library-preview { height: min(65dvh, 600px); }
   .library-files .module-actions { width: 100%; }
   .workspace-module button, .workspace-dialog button, .workspace-module .primary { min-height: 42px; }
 }
+.menu-toggle { display: none; }
+@media (max-width: 800px) {
+  .sidebar .menu-toggle {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: inherit;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--panel);
+  }
+  .menu-toggle svg { width: 22px; height: 22px; }
+  .sidebar #primary-navigation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    order: 3;
+    width: 100%;
+  }
+  .sidebar .menu-toggle[aria-expanded="false"] ~ #primary-navigation { display: none; }
+  #primary-navigation a { justify-content: flex-start; min-height: 44px; padding: 8px 11px; }
+}
 @media (max-width: 520px) {
-  .sidebar nav { grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .sidebar nav a { gap: 4px; padding-inline: 3px; font-size: .78rem; }
-  .sidebar nav a svg { height: 15px; width: 15px; }
   .topbar .top-actions { flex-wrap: wrap; justify-content: end; }
 }
