@@ -10,6 +10,7 @@ function storedTheme(value) {
   return options.some(theme => theme.value === value) ? value : 'dark'
 }
 
+let accountTheme = false
 let currentTheme = 'dark'
 try {
   currentTheme = storedTheme(localStorage.getItem(storageKey))
@@ -30,12 +31,27 @@ systemTheme.addEventListener('change', () => {
   if (currentTheme === 'system') applyTheme()
 })
 window.addEventListener('storage', event => {
-  if (event.key !== storageKey && event.key !== null) return
+  if (accountTheme || event.key !== storageKey && event.key !== null) return
   currentTheme = storedTheme(event.newValue)
   applyTheme()
 })
 
-export function mountThemeSettings(view) {
+export function readLegacyTheme() {
+  try {
+    const value = localStorage.getItem(storageKey)
+    return options.find(option => option.value === value)?.value
+  } catch {
+    return undefined
+  }
+}
+
+export function useAccountTheme(value) {
+  accountTheme = true
+  currentTheme = storedTheme(value)
+  applyTheme()
+}
+
+export function mountThemeSettings(view, saveAccountTheme) {
   const page = document.createElement('div')
   page.className = 'theme-settings workspace-module'
   page.innerHTML = `<header class="module-heading"><h1>Configurações</h1></header>
@@ -55,9 +71,24 @@ export function mountThemeSettings(view) {
     </section>`
   view.replaceChildren(page)
   const status = page.querySelector('[role="status"]')
-  page.addEventListener('change', event => {
+  page.addEventListener('change', async event => {
     if (event.target.name !== 'vyron-theme') return
-    currentTheme = storedTheme(event.target.value)
+    const choice = storedTheme(event.target.value)
+    if (saveAccountTheme) {
+      const fieldset = page.querySelector('fieldset')
+      fieldset.disabled = true
+      try {
+        await saveAccountTheme(choice)
+        status.textContent = 'Tema salvo na sua conta.'
+      } catch {
+        status.textContent = 'Não foi possível salvar o tema. Confira a conexão e tente novamente.'
+      } finally {
+        fieldset.disabled = false
+        applyTheme()
+      }
+      return
+    }
+    currentTheme = choice
     applyTheme()
     try {
       localStorage.setItem(storageKey, currentTheme)

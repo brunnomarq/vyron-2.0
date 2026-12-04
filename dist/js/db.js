@@ -65,3 +65,11 @@ export function readName() {
 export function saveName(name) {
   return access('preferences', 'readwrite', store => store.put(name, 'name'))
 }
+
+export function readTasksImported() {
+  return access('preferences', 'readonly', store => store.get('account-sync-v1'))
+}
+
+export function markTasksImported() {
+  return access('preferences', 'readwrite', store => store.put(true, 'account-sync-v1'))
+}

@@ -25,12 +25,12 @@ Abra http://localhost:8000. A versão aberta nesse endereço tem seu próprio ba
 | `dist/js/auth-config.js` e `dist/js/auth-client.js` | Configuração pública e carregamento do cliente Supabase. |
 | `dist/js/app-entry.js` | Verificação da sessão antes de abrir o Dashboard e tratamento da saída. |
 | `dist/js/app.js` | Navegação e eventos, incluindo envio de formulários. |
-| `dist/js/db.js` | Leitura e gravação no IndexedDB. |
+| `dist/js/sync-data.js` e `dist/js/db.js` | Banco da conta e leitura de dados antigos do navegador. |
 | `dist/js/views.js` | Telas, lista de tarefas, indicadores e calendário. |
 | `dist/js/dates.js` | Datas locais e intervalos de dia, semana e mês. |
 | `dist/js/icons.js` | Ícones da interface. |
 
-Ao salvar uma tarefa, `app.js` lê o formulário e valida o título. Depois chama `saveTask` para gravar no IndexedDB. Após a confirmação da transação, a aplicação consulta a lista novamente e atualiza a tela. Os indicadores vêm dessa mesma lista.
+Ao salvar uma tarefa, `app.js` lê o formulário e valida o título. Depois chama `saveTask` para gravar no banco da conta. Após confirmar a gravação, a aplicação consulta a lista novamente e atualiza a tela. Os indicadores vêm dessa mesma lista.
 
 ## Ativar o login por e-mail
 
@@ -43,9 +43,11 @@ Com a configuração vazia, o painel informa que o login aguarda ativação, e o
 
 ## Dados da primeira etapa
 
-O perfil, as tarefas e suas datas de conclusão ficam no IndexedDB. Os dados persistem ao recarregar a página no mesmo perfil do navegador. O VYRON começa com uma base vazia. Sincronização entre aparelhos e os demais módulos pertencem às próximas etapas.
+Com o login ativo, Dashboard, Tarefas e Agenda leem a mesma lista de tarefas no Supabase. Nome de perfil e tema também acompanham a conta. As preferências de avisos são próprias de cada dispositivo.
 
-Após ativar o login, cada conta usa seu próprio banco local no navegador. Os registros do modo anterior ficam no banco local original e serão acessíveis pelo modo anterior até uma etapa de importação. O login autentica a conta no Supabase, enquanto as tarefas continuam no navegador.
+Abra o VYRON atualizado com a mesma conta em cada navegador ou aplicativo onde já existam tarefas. A primeira sincronização importa os registros locais daquela conta, com prazo, conclusão e anexos existentes. Registros com o mesmo identificador preservam a versão da nuvem. Antes de abrir a versão atualizada em todos os aparelhos, mantenha instalados os aplicativos e os dados dos navegadores onde estão as tarefas antigas.
+
+Aplique a migração `20261203000100_sync_tasks_and_preferences.sql` antes de publicar o aplicativo. Sem login configurado, tarefas e perfil continuam no IndexedDB e o tema é local.
 
 ## Financeiro
 
@@ -71,7 +73,7 @@ O código de apresentação fica em `dist/js/finance-view.js`, `dist/js/finance-
 
 Em **Arquivos**, escolha a categoria e envie um ou vários arquivos pelo botão ou arrastando-os para a área de envio. O Supabase aceita PDF, DOCX, XLSX, PPTX, TXT, PNG, JPEG e WEBP. O limite inicial é de 6 MiB por arquivo e a tela consulta o limite real do bucket. Para um envio interrompido, selecione o mesmo arquivo novamente. A assinatura SHA-256 evita criar duas cópias do mesmo conteúdo na mesma conta.
 
-Use **Anexos** em uma tarefa salva, nota, registro de estudo, diário ou item financeiro. O vínculo aponta para o arquivo na biblioteca. Excluir o arquivo remove seus vínculos. As tarefas continuam no navegador em que foram criadas, enquanto seus arquivos e vínculos são privados no Supabase.
+Use **Anexos** em uma tarefa salva, nota, registro de estudo, diário ou item financeiro. O vínculo aponta para o arquivo na biblioteca. Excluir o arquivo remove seus vínculos. As tarefas, os arquivos e seus vínculos são privados na conta do Supabase.
 
 Aplique `20261202000300_file_library.sql` depois das migrações do Financeiro. Ela cria o bucket privado `vyron-files`, as tabelas de arquivos, categorias, registros pessoais e anexos e as políticas por usuário. O conteúdo fica no Storage. O banco guarda os metadados. Execute `node --test tests/*.test.mjs` para conferir formatos, assinaturas, ícones e regressões conhecidas.
 

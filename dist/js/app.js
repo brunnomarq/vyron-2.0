@@ -1,12 +1,11 @@
-import { getDatabaseName } from './auth-client.js?v=9'
-import { deleteTask, listTasks, readName, saveName, saveTask, updateTask } from './db.js?v=9'
+import { authConfigured, getDatabaseName } from './auth-client.js?v=9'
+import { deleteTask, listTasks, listPreferences, savePreference, saveTask, updateTask } from './sync-data.js?v=12'
 import { dateKey, fromKey, moveAgenda } from './dates.js'
 import { mountFinance } from './finance.js?v=9'
 import { mountLibrary, openAttachments } from './library.js?v=9'
 import { mountEntries } from './entries.js?v=9'
-import { removeLocalTaskLinks } from './library-data.js?v=9'
 import { mountPushSettings } from './push.js?v=10'
-import { mountThemeSettings } from './theme.js?v=9'
+import { mountThemeSettings, readLegacyTheme, useAccountTheme } from './theme.js?v=12'
 import { icon } from './icons.js'
 import { agenda, dashboard, priorities, taskResults, tasksView } from './views.js'
 
@@ -27,6 +26,8 @@ let name = ''
 let ready = false
 let taskStorageFailed = false
 let editingId = null
+let draftId
+let refreshVersion = 0
 let deletingId = null
 let status = 'all'
 let search = ''
@@ -59,7 +60,7 @@ function updateResults() {
 function render() {
   if (route === 'configuracoes') {
     if (!view.querySelector('.theme-settings')) {
-      mountThemeSettings(view)
+      mountThemeSettings(view, authConfigured ? saveTheme : undefined)
       mountPushSettings(view)
     }
   } else if (route === 'financeiro') {
@@ -69,7 +70,7 @@ function render() {
   } else if (Object.hasOwn(entryKinds, route)) {
     if (!view.querySelector('[data-entries="' + entryKinds[route] + '"]')) mountEntries(view, entryKinds[route], route)
   } else if (!ready) {
-    if (taskStorageFailed) view.innerHTML = '<section class="panel empty" role="alert"><strong>Não foi possível abrir seus dados</strong><p>Permita o armazenamento neste navegador e recarregue a página.</p></section>'
+    if (taskStorageFailed) view.innerHTML = '<section class="panel empty" role="alert"><strong>Não foi possível abrir seus dados</strong><p>Confira a conexão e tente atualizar.</p></section>'
     return
   }
   const now = new Date()
@@ -79,8 +80,6 @@ function render() {
     updateResults()
   }
   if (route === 'agenda') view.innerHTML = agenda(tasks, cursor, period, selected, now)
-  document.querySelector('#profile-name').textContent = name || 'Meu espaço'
-  document.querySelector('#initial').textContent = Array.from(name)[0]?.toLocaleUpperCase('pt-BR') || 'V'
 }
 
 function navigate() {
@@ -111,6 +110,7 @@ function setFormError(form, message = '') {
 function editTask(task, due = '') {
   if (!ready) return
   editingId = task?.id ?? null
+  draftId = editingId ?? crypto.randomUUID()
   taskForm.reset()
   setFormError(taskForm)
   document.querySelector('#task-heading').textContent = task ? 'Editar tarefa' : 'Nova tarefa'
@@ -123,12 +123,31 @@ function editTask(task, due = '') {
   taskDialog.showModal()
 }
 
+const syncStatus = document.querySelector('#local-data span')
+
+function setSyncStatus(label) {
+  if (syncStatus.textContent !== label) syncStatus.textContent = label
+}
+
 async function refresh() {
+  const version = ++refreshVersion
+  const [records, preferences] = await Promise.all([listTasks(), listPreferences()])
+  if (version !== refreshVersion) return
   const previous = document.activeElement
   const data = previous?.dataset
-  const [records, savedName] = await Promise.all([listTasks(), readName()])
+  const savedName = preferences.name ?? ''
+  const changed = !ready || savedName !== name || JSON.stringify(records) !== JSON.stringify(tasks)
+  ready = true
+  taskStorageFailed = false
   tasks = records
-  name = savedName ?? ''
+  name = savedName
+  document.querySelector('#profile-name').textContent = name || 'Meu espaço'
+  document.querySelector('#initial').textContent = Array.from(name)[0]?.toLocaleUpperCase('pt-BR') || 'V'
+  if (authConfigured) {
+    useAccountTheme(preferences.theme)
+    setSyncStatus('Sincronizado')
+  }
+  if (!changed) return
   render()
   if (previous?.id === 'task-search') {
     const input = document.querySelector('#task-search')
@@ -136,6 +155,24 @@ async function refresh() {
   } else if (data?.complete) {
     view.querySelector(`[data-complete="${CSS.escape(data.complete)}"]`)?.focus({ preventScroll: true })
   }
+}
+
+async function sync() {
+  try {
+    await refresh()
+  } catch {
+    if (authConfigured) setSyncStatus('Sincronização pendente')
+    if (!ready) {
+      taskStorageFailed = true
+      render()
+    }
+  }
+}
+
+async function saveTheme(value) {
+  await savePreference('theme', value)
+  useAccountTheme(value)
+  changes?.postMessage('refresh')
 }
 
 function changeAgenda(date) {
@@ -189,9 +226,11 @@ view.addEventListener('click', async event => {
   if (data.complete) {
     button.disabled = true
     try {
-      const { completedAt } = await updateTask(data.complete, task => ({
-        ...task, completedAt: task.completedAt ? null : Date.now(),
-      }))
+      const task = findTask(data.complete)
+      if (!task) return
+      const { completedAt } = await updateTask(task.id, {
+        completedAt: task.completedAt ? null : Date.now(),
+      })
       changes?.postMessage('tasks')
       await refresh()
       notify(completedAt ? 'Tarefa concluída.' : 'Tarefa reaberta.')
@@ -236,7 +275,7 @@ taskForm.addEventListener('submit', event => {
   }
   const existing = editingId ? findTask(editingId) : null
   if (editingId && !existing) {
-    setFormError(taskForm, 'Esta tarefa foi excluída em outra aba.')
+    setFormError(taskForm, 'Esta tarefa foi excluída em outro dispositivo.')
     return
   }
   const priority = input.get('priority')
@@ -248,8 +287,8 @@ taskForm.addEventListener('submit', event => {
     priority: Object.hasOwn(priorities, priority) ? priority : 'normal',
   }
   const operation = existing
-    ? () => updateTask(existing.id, record => ({ ...record, ...fields }))
-    : () => saveTask({ ...fields, id: crypto.randomUUID(), createdAt: Date.now(), completedAt: null })
+    ? () => updateTask(existing.id, fields)
+    : () => saveTask({ ...fields, id: draftId, createdAt: Date.now(), completedAt: null })
   submit(taskForm, taskDialog, operation, existing ? 'Tarefa atualizada.' : 'Tarefa criada.')
 })
 
@@ -275,19 +314,16 @@ document.querySelector('#delete-form').addEventListener('submit', event => {
     const id = deletingId
     await deleteTask(id)
     taskDialog.close()
-    removeLocalTaskLinks(id).catch(() => setTimeout(() => notify('Tarefa excluída. A desvinculação dos arquivos ficou pendente.', true), 0))
   }, 'Tarefa excluída.')
 })
 
 profileForm.addEventListener('submit', event => {
   event.preventDefault()
   const value = new FormData(profileForm).get('name').trim()
-  submit(profileForm, profileDialog, () => saveName(value), 'Perfil atualizado.')
+  submit(profileForm, profileDialog, () => savePreference('name', value), 'Perfil atualizado.')
 })
 
-changes?.addEventListener('message', () => {
-  if (ready) refresh().catch(() => notify('Não foi possível atualizar os dados desta aba.', true))
-})
+changes?.addEventListener('message', sync)
 const menuToggle = document.querySelector('#menu-toggle')
 const navigation = document.querySelector('#primary-navigation')
 const mobileNavigation = window.matchMedia('(max-width: 800px)')
@@ -319,17 +355,21 @@ window.addEventListener('hashchange', () => {
 })
 navigate()
 
-try {
-  ready = true
-  await refresh()
-} catch {
-  ready = false
-  taskStorageFailed = true
-  render()
-  for (const id of ['#new-task', '#profile']) document.querySelector(id).disabled = true
-} finally {
-  view.setAttribute('aria-busy', 'false')
+if (authConfigured) {
+  setSyncStatus('Sincronizando')
+  const legacyTheme = readLegacyTheme()
+  if (legacyTheme) await savePreference('theme', legacyTheme, { legacy: true }).catch(() => {})
+  window.addEventListener('online', sync)
+  window.addEventListener('focus', sync)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) sync()
+  })
+  window.setInterval(() => {
+    if (!document.hidden) sync()
+  }, 15_000)
 }
+await sync()
+view.setAttribute('aria-busy', 'false')
 
 let lastDay = dateKey()
 window.setInterval(() => {
