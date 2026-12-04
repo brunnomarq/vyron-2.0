@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./finance.css?v=5">
-  <link rel="stylesheet" href="./workspace.css?v=11">
+  <link rel="stylesheet" href="./workspace.css?v=13">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./app-icons/apple-touch.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="./theme.css?v=9">
   <script type="module" src="./js/theme.js?v=12"></script>
   <script type="module" src="./js/pwa.js"></script>
-  <script type="module" src="./js/app-entry.js?v=12"></script>
+  <script type="module" src="./js/app-entry.js?v=13"></script>
 </head>
 <body class="session-pending">
   <p id="access-message" role="status">Preparando seu espaço…</p>
@@ -66,6 +66,18 @@
     <main id="main">
       <p id="connection-banner" role="status" hidden>Sem conexão. As alterações na nuvem precisam de internet.</p>
       <p id="account-status" role="status"></p>
+      <details id="task-sync" hidden>
+        <summary>Sincronização das tarefas <span id="task-sync-label" role="status"></span></summary>
+        <div class="task-sync-content">
+          <p>Conta neste aparelho <strong id="task-sync-account"></strong></p>
+          <p id="task-sync-result" role="status"></p>
+          <div class="module-actions">
+            <button class="secondary" type="button" id="task-sync-now">Sincronizar agora</button>
+            <button class="secondary" type="button" id="task-sync-legacy">Importar tarefas do modo sem login</button>
+          </div>
+          <p>Para recuperar tarefas antigas, abra o VYRON no mesmo navegador ou aplicativo onde você as criou. Use a importação do modo sem login se as tarefas foram criadas antes de você entrar na conta.</p>
+        </div>
+      </details>
       <div id="view" aria-busy="true"><p>Carregando seu espaço…</p></div>
       <footer><strong>VYRON</strong><span>Organize. Evolua. Conquiste.</span></footer>
     </main>

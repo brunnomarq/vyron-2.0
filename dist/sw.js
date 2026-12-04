@@ -1,4 +1,4 @@
-const CACHE = 'vyron-static-v10'
+const CACHE = 'vyron-static-v13'
 const SHELL = [
   './offline.html', './style.css', './theme.css?v=9', './js/theme.js?v=9', './icon.svg', './manifest.webmanifest', './js/pwa.js',
   './app-icons/icon-192.png', './app-icons/icon-512.png', './app-icons/maskable-512.png', './app-icons/apple-touch.png',
@@ -25,7 +25,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.open(CACHE).then(cache => cache.match('./offline.html'))))
+    event.respondWith(fetch(request, { cache: 'no-cache' }).catch(() => caches.open(CACHE).then(cache => cache.match('./offline.html'))))
   } else if (staticFiles.has(url.href)) {
     event.respondWith(fetch(request).catch(() => caches.open(CACHE).then(cache => cache.match(request))))
   }

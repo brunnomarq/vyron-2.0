@@ -1,5 +1,5 @@
 import { getSupabaseClient } from './auth-client.js?v=9'
-import * as local from './db.js?v=9'
+import * as local from './db.js?v=13'
 import { checked, rows } from './library-data.js?v=9'
 
 const taskTable = 'vyron_tasks'
@@ -23,50 +23,54 @@ function fromRow(row) {
     .map(([key, column]) => [key, key === 'due' ? row[column] ?? '' : row[column]]))
 }
 
-async function migrateLocal(client) {
-  const snapshot = await Promise.all([
-    local.listTasks(), local.readName(), local.readTasksImported(),
-  ]).catch(() => null)
-  // The account still works in browsers that deny access to IndexedDB.
-  if (!snapshot) return
-  const [tasks, name, imported] = snapshot
-  if (imported) return
+async function importTasks(client, tasks) {
+  let imported = 0
   for (let start = 0; start < tasks.length; start += 100) {
-    checked(await client.from(taskTable).upsert(tasks.slice(start, start + 100).map(toRow), taskConflict))
+    const batch = tasks.slice(start, start + 100).map(toRow)
+    const inserted = checked(await client.from(taskTable).upsert(batch, taskConflict).select('id'))
+    imported += inserted.length
   }
-  if (name) {
-    checked(await client.from(preferenceTable).upsert({ key: 'name', value: name },
-      { ...preferenceConflict, ignoreDuplicates: true }))
-  }
-  await local.markTasksImported().catch(() => {})
+  return { found: tasks.length, imported }
 }
 
-async function accountClient() {
+export async function syncLocalTasks({ retry = false, legacy = false } = {}) {
   const client = await getSupabaseClient()
-  if (client) {
-    migration ??= migrateLocal(client).catch(error => {
-      migration = undefined
-      throw error
-    })
-    await migration
+  if (!client) return null
+  if (legacy) return importTasks(client, await local.readLegacyTasks())
+  if (retry && migration) {
+    await migration.catch(() => {})
+    migration = undefined
   }
-  return client
+  migration ??= (async () => {
+    const tasks = await local.listTasks()
+    const result = await importTasks(client, tasks)
+    const name = await local.readName()
+    if (name) {
+      checked(await client.from(preferenceTable).upsert({ key: 'name', value: name },
+        { ...preferenceConflict, ignoreDuplicates: true }))
+    }
+    return result
+  })().catch(error => {
+    migration = undefined
+    throw error
+  })
+  return migration
 }
 
 export async function listTasks() {
-  const client = await accountClient()
+  const client = await getSupabaseClient()
   if (!client) return local.listTasks()
   return (await rows(() => client.from(taskTable).select().eq('deleted', false).order('id'))).map(fromRow)
 }
 
 export async function saveTask(task) {
-  const client = await accountClient()
+  const client = await getSupabaseClient()
   if (!client) return local.saveTask(task)
   checked(await client.from(taskTable).upsert(toRow(task), taskConflict))
 }
 
 export async function updateTask(id, patch) {
-  const client = await accountClient()
+  const client = await getSupabaseClient()
   if (!client) return local.updateTask(id, task => ({ ...task, ...patch }))
   const row = checked(await client.from(taskTable).update(toRow(patch))
     .eq('id', id).eq('deleted', false).select().single())
@@ -74,20 +78,20 @@ export async function updateTask(id, patch) {
 }
 
 export async function deleteTask(id) {
-  const client = await accountClient()
+  const client = await getSupabaseClient()
   if (!client) return local.deleteTask(id)
   checked(await client.from(taskTable).update({ deleted: true }).eq('id', id).eq('deleted', false))
 }
 
 export async function listPreferences() {
-  const client = await accountClient()
+  const client = await getSupabaseClient()
   if (!client) return { name: await local.readName() }
   const preferences = checked(await client.from(preferenceTable).select('key,value'))
   return Object.fromEntries(preferences.map(({ key, value }) => [key, value]))
 }
 
 export async function savePreference(key, value, { legacy = false } = {}) {
-  const client = await accountClient()
+  const client = await getSupabaseClient()
   if (!client) {
     if (key === 'name') await local.saveName(value)
     return

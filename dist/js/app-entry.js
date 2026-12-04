@@ -14,7 +14,7 @@ function returnToLogin() {
 async function openApp() {
   if (!authConfigured) {
     document.body.classList.remove('session-pending')
-    await import('./app.js?v=12')
+    await import('./app.js?v=13')
     return
   }
 
@@ -39,7 +39,8 @@ async function openApp() {
     returnToLogin()
   })
   useAccountDatabase(user.id)
-  await import('./app.js?v=12')
+  document.querySelector('#task-sync-account').textContent = user.email ?? 'Conta conectada'
+  await import('./app.js?v=13')
   if (leaving) return
   // Prevent the back button from restoring a rendered private page from its cache.
   window.addEventListener('pagehide', () => document.body.classList.add('session-pending'))

@@ -1,5 +1,5 @@
 import { authConfigured, getDatabaseName } from './auth-client.js?v=9'
-import { deleteTask, listTasks, listPreferences, savePreference, saveTask, updateTask } from './sync-data.js?v=12'
+import { deleteTask, listTasks, listPreferences, savePreference, saveTask, syncLocalTasks, updateTask } from './sync-data.js?v=13'
 import { dateKey, fromKey, moveAgenda } from './dates.js'
 import { mountFinance } from './finance.js?v=9'
 import { mountLibrary, openAttachments } from './library.js?v=9'
@@ -93,7 +93,8 @@ function navigate() {
   }
   render()
   document.querySelector('#new-task').hidden = !taskRoutes.has(route)
-  document.querySelector('#local-data').hidden = !taskRoutes.has(route)
+  document.querySelector('#local-data').hidden = authConfigured || !taskRoutes.has(route)
+  document.querySelector('#task-sync').hidden = !authConfigured || !taskRoutes.has(route)
   window.scrollTo(0, 0)
 }
 
@@ -123,7 +124,10 @@ function editTask(task, due = '') {
   taskDialog.showModal()
 }
 
-const syncStatus = document.querySelector('#local-data span')
+const syncStatus = document.querySelector('#task-sync-label')
+const syncResult = document.querySelector('#task-sync-result')
+let syncRun
+let legacyResult
 
 function setSyncStatus(label) {
   if (syncStatus.textContent !== label) syncStatus.textContent = label
@@ -145,7 +149,6 @@ async function refresh() {
   document.querySelector('#initial').textContent = Array.from(name)[0]?.toLocaleUpperCase('pt-BR') || 'V'
   if (authConfigured) {
     useAccountTheme(preferences.theme)
-    setSyncStatus('Sincronizado')
   }
   if (!changed) return
   render()
@@ -157,16 +160,70 @@ async function refresh() {
   }
 }
 
-async function sync() {
+async function runSync({ manual = false, legacy = false } = {}) {
+  if (manual) {
+    setSyncStatus('Sincronizando…')
+    syncResult.textContent = 'Verificando as tarefas neste aparelho.'
+  }
+  let recovery
+  let recoveryFailed = false
+  if (authConfigured) {
+    try {
+      if (legacy) legacyResult = await syncLocalTasks({ legacy: true })
+      recovery = await syncLocalTasks({ retry: manual && !legacy })
+    } catch {
+      recoveryFailed = true
+    }
+  }
   try {
     await refresh()
+    if (!authConfigured) return
+    if (recoveryFailed) {
+      setSyncStatus('Importação pendente')
+      syncResult.textContent = 'As tarefas da conta carregaram, mas as tarefas antigas deste aparelho ainda não foram importadas. Toque em Sincronizar agora para tentar novamente.'
+      return
+    }
+    const result = legacyResult ?? recovery
+    const count = tasks.length === 1 ? '1 tarefa na conta' : tasks.length + ' tarefas na conta'
+    setSyncStatus(count)
+    const imported = result?.imported === 1 ? '1 tarefa importada' : (result?.imported ?? 0) + ' tarefas importadas'
+    if (result?.found) {
+      syncResult.textContent = imported + ' nesta leitura. Tarefas já salvas na conta foram preservadas.'
+    } else {
+      syncResult.textContent = legacyResult
+        ? 'Nenhuma tarefa do modo sem login foi encontrada neste navegador.'
+        : 'Nenhuma tarefa antiga da conta foi encontrada neste navegador.'
+    }
   } catch {
-    if (authConfigured) setSyncStatus('Sincronização pendente')
+    if (authConfigured) {
+      setSyncStatus('Sincronização pendente')
+      syncResult.textContent = 'Confira a conexão e toque em Sincronizar agora.'
+    }
     if (!ready) {
       taskStorageFailed = true
       render()
     }
   }
+}
+
+function sync(options) {
+  syncRun ??= runSync(options).finally(() => { syncRun = undefined })
+  return syncRun
+}
+
+for (const [id, legacy] of [['task-sync-now', false], ['task-sync-legacy', true]]) {
+  document.querySelector('#' + id).addEventListener('click', async event => {
+    const button = event.currentTarget
+    const panel = button.closest('details')
+    panel.querySelectorAll('button').forEach(control => { control.disabled = true })
+    try {
+      await syncRun
+      if (!legacy) legacyResult = undefined
+      await sync({ manual: true, legacy })
+    } finally {
+      panel.querySelectorAll('button').forEach(control => { control.disabled = false })
+    }
+  })
 }
 
 async function saveTheme(value) {
@@ -323,7 +380,7 @@ profileForm.addEventListener('submit', event => {
   submit(profileForm, profileDialog, () => savePreference('name', value), 'Perfil atualizado.')
 })
 
-changes?.addEventListener('message', sync)
+changes?.addEventListener('message', () => sync())
 const menuToggle = document.querySelector('#menu-toggle')
 const navigation = document.querySelector('#primary-navigation')
 const mobileNavigation = window.matchMedia('(max-width: 800px)')
@@ -356,11 +413,11 @@ window.addEventListener('hashchange', () => {
 navigate()
 
 if (authConfigured) {
-  setSyncStatus('Sincronizando')
+  setSyncStatus('Sincronizando…')
   const legacyTheme = readLegacyTheme()
   if (legacyTheme) await savePreference('theme', legacyTheme, { legacy: true }).catch(() => {})
-  window.addEventListener('online', sync)
-  window.addEventListener('focus', sync)
+  window.addEventListener('online', () => sync())
+  window.addEventListener('focus', () => sync())
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) sync()
   })

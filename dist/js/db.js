@@ -66,10 +66,27 @@ export function saveName(name) {
   return access('preferences', 'readwrite', store => store.put(name, 'name'))
 }
 
-export function readTasksImported() {
-  return access('preferences', 'readonly', store => store.get('account-sync-v1'))
-}
-
-export function markTasksImported() {
-  return access('preferences', 'readwrite', store => store.put(true, 'account-sync-v1'))
+// Only the original, unsigned database may be recovered explicitly.
+export function readLegacyTasks() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('vyron')
+    request.onupgradeneeded = () => request.transaction.abort()
+    request.onerror = () => {
+      if (request.error?.name === 'AbortError') resolve([])
+      else reject(request.error)
+    }
+    request.onblocked = () => reject(new Error('Feche as outras abas do VYRON e tente novamente.'))
+    request.onsuccess = () => {
+      const db = request.result
+      if (!db.objectStoreNames.contains('tasks')) {
+        db.close()
+        resolve([])
+        return
+      }
+      const tx = db.transaction('tasks', 'readonly')
+      const records = tx.objectStore('tasks').getAll()
+      tx.oncomplete = () => { db.close(); resolve(records.result) }
+      tx.onabort = () => { db.close(); reject(tx.error) }
+    }
+  })
 }
