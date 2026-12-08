@@ -451,16 +451,19 @@ profileForm.addEventListener('submit', event => {
 changes?.addEventListener('message', () => sync())
 const menuToggle = document.querySelector('#menu-toggle')
 const navigation = document.querySelector('#primary-navigation')
+const navLabel = document.querySelector('.sidebar .nav-label')
 const mobileNavigation = window.matchMedia('(max-width: 800px)')
 
 function setMenuOpen(open) {
   menuToggle.setAttribute('aria-expanded', String(open))
   menuToggle.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu')
+  navigation.hidden = !open
+  navLabel.hidden = !open
 }
 
 function closeMenu() {
   if (menuToggle.getAttribute('aria-expanded') !== 'true') return
-  if (mobileNavigation.matches && navigation.contains(document.activeElement)) menuToggle.focus()
+  if (navigation.contains(document.activeElement)) menuToggle.focus()
   setMenuOpen(false)
 }
 
@@ -468,16 +471,20 @@ menuToggle.addEventListener('click', () => {
   setMenuOpen(menuToggle.getAttribute('aria-expanded') !== 'true')
 })
 navigation.addEventListener('click', event => {
-  if (event.target.closest('[data-route]')) closeMenu()
+  if (mobileNavigation.matches && event.target.closest('[data-route]')) closeMenu()
 })
 document.querySelector('.sidebar').addEventListener('keydown', event => {
-  if (event.key === 'Escape' && mobileNavigation.matches) closeMenu()
+  if (event.key === 'Escape') closeMenu()
 })
-mobileNavigation.addEventListener('change', closeMenu)
+mobileNavigation.addEventListener('change', () => {
+  if (mobileNavigation.matches) closeMenu()
+  else setMenuOpen(true)
+})
 window.addEventListener('hashchange', () => {
-  closeMenu()
+  if (mobileNavigation.matches) closeMenu()
   navigate()
 })
+setMenuOpen(!mobileNavigation.matches)
 navigate()
 
 if (authConfigured) {
