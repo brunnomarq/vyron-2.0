@@ -1,7 +1,7 @@
 import { authConfigured, getDatabaseName } from './auth-client.js?v=9'
 import { deleteTask, listTasks, listPreferences, savePreference, saveTask, syncLocalTasks, updateTask } from './sync-data.js?v=14'
 import { dateKey, fromKey, moveAgenda } from './dates.js'
-import { mountProtectedFinance, mountPinSettings } from './finance-pin.js?v=14'
+import { mountProtectedFinance } from './finance-pin.js?v=15'
 import { mountLibrary, openAttachments } from './library.js?v=14'
 import { mountEntries } from './entries.js?v=14'
 import { mountPushSettings } from './push.js?v=10'
@@ -69,9 +69,9 @@ async function refreshPersonal() {
 }
 
 function mountDashboardLayout() {
-  const panel = document.createElement('section')
-  panel.className = 'module-panel evo-card'
-  panel.innerHTML = `<h2>Widgets do Dashboard</h2><form class="module-form">
+  const panel = document.createElement('details')
+  panel.className = 'module-panel dashboard-layout'
+  panel.innerHTML = `<summary>Personalizar widgets</summary><form class="module-form">
     ${['Metas em andamento','Próximos compromissos','Rotinas','Patrimônio'].map((label,index)=>
       `<label class="evo-checkbox"><input type="checkbox" value="${index}" ${dashboardLayout[index]==='1'?'checked':''}> ${label}</label>`).join('')}
     <button class="secondary">Salvar painel</button><p role="status"></p></form>`
@@ -85,6 +85,7 @@ function mountDashboardLayout() {
       const layout=Array.from(panel.querySelectorAll('input'),input=>input.checked?'1':'0').join('')
       await savePreference('dashboard',layout)
       dashboardLayout=layout
+      view.querySelectorAll('.evo-dashboard > .widget').forEach((widget,index) => { widget.hidden = layout[index] !== '1' })
       changes?.postMessage('refresh')
       status.textContent='Painel salvo.'
     } catch {status.textContent='Não foi possível salvar. Confira a conexão.'}
@@ -120,10 +121,6 @@ function render() {
     if (!view.querySelector('.theme-settings')) {
       mountThemeSettings(view, authConfigured ? saveTheme : undefined)
       mountPushSettings(view)
-      if (authConfigured) {
-        mountDashboardLayout()
-        mountPinSettings(view)
-      }
     }
   } else if (route === 'financeiro') {
     if (!view.querySelector('.finance-shell')) mountProtectedFinance(view)
@@ -136,7 +133,14 @@ function render() {
     return
   }
   const now = new Date()
-  if (route === 'dashboard') view.innerHTML = dashboard(tasks, name, now, personalItems, dashboardLayout)
+  if (route === 'dashboard') {
+    const layoutOpen = view.querySelector('.dashboard-layout')?.open
+    view.innerHTML = dashboard(tasks, name, now, personalItems, dashboardLayout)
+    if (authConfigured) {
+      mountDashboardLayout()
+      view.querySelector('.dashboard-layout').open = Boolean(layoutOpen)
+    }
+  }
   if (route === 'tarefas') {
     const toolbar = `<div class="evo-tabs evo-task-switch" role="group" aria-label="Visualização das tarefas">
       <button type="button" class="secondary" data-task-mode="list" aria-pressed="${!boardMode}">Lista</button>
@@ -164,7 +168,6 @@ function navigate() {
   if (taskRoutes.has(route)) refreshPersonal().catch(()=>{})
   document.querySelector('#new-task').hidden = !taskRoutes.has(route)
   document.querySelector('#local-data').hidden = authConfigured || !taskRoutes.has(route)
-  document.querySelector('#task-sync').hidden = !authConfigured || !taskRoutes.has(route)
   window.scrollTo(0, 0)
 }
 
@@ -194,14 +197,7 @@ function editTask(task, due = '') {
   taskDialog.showModal()
 }
 
-const syncStatus = document.querySelector('#task-sync-label')
-const syncResult = document.querySelector('#task-sync-result')
 let syncRun
-let legacyResult
-
-function setSyncStatus(label) {
-  if (syncStatus.textContent !== label) syncStatus.textContent = label
-}
 
 async function refresh() {
   const version = ++refreshVersion
@@ -232,21 +228,8 @@ async function refresh() {
   }
 }
 
-async function runSync({ manual = false, legacy = false } = {}) {
-  if (manual) {
-    setSyncStatus('Sincronizando…')
-    syncResult.textContent = 'Verificando as tarefas neste aparelho.'
-  }
-  let recovery
-  let recoveryFailed = false
-  if (authConfigured) {
-    try {
-      if (legacy) legacyResult = await syncLocalTasks({ legacy: true })
-      recovery = await syncLocalTasks({ retry: manual && !legacy })
-    } catch {
-      recoveryFailed = true
-    }
-  }
+async function runSync() {
+  if (authConfigured) await syncLocalTasks().catch(() => {})
   try {
     await refresh()
     if (taskRoutes.has(route)) refreshPersonal().catch(()=>{})
@@ -256,27 +239,7 @@ async function runSync({ manual = false, legacy = false } = {}) {
       backupDate=today
       backupWorkspace().catch(()=>{backupDate=undefined})
     }
-    if (recoveryFailed) {
-      setSyncStatus('Importação pendente')
-      syncResult.textContent = 'As tarefas da conta carregaram, mas as tarefas antigas deste aparelho ainda não foram importadas. Toque em Sincronizar agora para tentar novamente.'
-      return
-    }
-    const result = legacyResult ?? recovery
-    const count = tasks.length === 1 ? '1 tarefa na conta' : tasks.length + ' tarefas na conta'
-    setSyncStatus(count)
-    const imported = result?.imported === 1 ? '1 tarefa importada' : (result?.imported ?? 0) + ' tarefas importadas'
-    if (result?.found) {
-      syncResult.textContent = imported + ' nesta leitura. Tarefas já salvas na conta foram preservadas.'
-    } else {
-      syncResult.textContent = legacyResult
-        ? 'Nenhuma tarefa do modo sem login foi encontrada neste navegador.'
-        : 'Nenhuma tarefa antiga da conta foi encontrada neste navegador.'
-    }
   } catch {
-    if (authConfigured) {
-      setSyncStatus('Sincronização pendente')
-      syncResult.textContent = 'Confira a conexão e toque em Sincronizar agora.'
-    }
     if (!ready) {
       taskStorageFailed = true
       render()
@@ -284,24 +247,9 @@ async function runSync({ manual = false, legacy = false } = {}) {
   }
 }
 
-function sync(options) {
-  syncRun ??= runSync(options).finally(() => { syncRun = undefined })
+function sync() {
+  syncRun ??= runSync().finally(() => { syncRun = undefined })
   return syncRun
-}
-
-for (const [id, legacy] of [['task-sync-now', false], ['task-sync-legacy', true]]) {
-  document.querySelector('#' + id).addEventListener('click', async event => {
-    const button = event.currentTarget
-    const panel = button.closest('details')
-    panel.querySelectorAll('button').forEach(control => { control.disabled = true })
-    try {
-      await syncRun
-      if (!legacy) legacyResult = undefined
-      await sync({ manual: true, legacy })
-    } finally {
-      panel.querySelectorAll('button').forEach(control => { control.disabled = false })
-    }
-  })
 }
 
 async function saveTheme(value) {
@@ -533,7 +481,6 @@ window.addEventListener('hashchange', () => {
 navigate()
 
 if (authConfigured) {
-  setSyncStatus('Sincronizando…')
   const legacyTheme = readLegacyTheme()
   if (legacyTheme) await savePreference('theme', legacyTheme, { legacy: true }).catch(() => {})
   window.addEventListener('online', () => sync())

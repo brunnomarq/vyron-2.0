@@ -96,8 +96,19 @@ export function mountProtectedFinance(view) {
     },remaining)
     if (open) return
     open=true
-    top.innerHTML='<div class="module-actions"><button class="secondary" type="button" data-lock-finance>Bloquear Financeiro</button><button class="secondary" type="button" data-toggle-plans>Planejamento financeiro</button></div>'
+    top.innerHTML='<div class="module-actions"><button class="secondary" type="button" data-lock-finance>Bloquear Financeiro</button><button class="secondary" type="button" data-change-finance-pin>Alterar PIN</button><button class="secondary" type="button" data-toggle-plans>Planejamento financeiro</button></div>'
     mountFinance(body)
+    top.querySelector('[data-change-finance-pin]').addEventListener('click',()=>{
+      const dialog=document.createElement('dialog')
+      dialog.className='workspace-dialog'
+      dialog.setAttribute('aria-label','Alterar PIN financeiro')
+      dialog.innerHTML='<div class="workspace-dialog-body"><button class="secondary" type="button">Fechar</button><div data-pin-form></div></div>'
+      top.append(dialog)
+      dialog.querySelector('button').addEventListener('click',()=>dialog.close())
+      dialog.addEventListener('close',()=>dialog.remove(),{once:true})
+      dialog.showModal()
+      mountPinSettings(dialog.querySelector('[data-pin-form]'),client,result=>reveal(result.expires_at))
+    })
     const toolbar=top.querySelector('[data-toggle-plans]')
     let plans=false
     toolbar.addEventListener('click',()=>{
@@ -121,18 +132,17 @@ export function mountProtectedFinance(view) {
   verify()
 }
 
-export async function mountPinSettings(view) {
-  const panel=document.createElement('div')
-  view.append(panel)
+async function mountPinSettings(panel,client,renew) {
   try {
-    const client=await getSupabaseClient()
-    if (!client || !panel.isConnected) return
     async function show(saved = false) {
       const state=await pinStatus(client)
       if (!panel.isConnected) return
-      pinForm(panel,client,state,{ change:true, done:() => show(true).catch(()=>{
-        panel.textContent='PIN atualizado. Reabra Configurações para consultar o tempo de bloqueio.'
-      }) })
+      pinForm(panel,client,state,{ change:true, done:result => {
+        renew(result)
+        show(true).catch(()=>{
+          panel.textContent='PIN atualizado. Reabra o Financeiro para consultar o tempo de bloqueio.'
+        })
+      } })
       if (saved) panel.querySelector('[role=status]').textContent='PIN atualizado.'
     }
     await show()
