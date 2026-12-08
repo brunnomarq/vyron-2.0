@@ -70,3 +70,103 @@ iframe.library-preview { height: min(65dvh, 600px); }
 @media (max-width: 520px) {
   .topbar .top-actions { flex-wrap: wrap; justify-content: end; }
 }
+/* Evolution workspace */
+.evo-nav, .evo-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.evo-nav {
+  padding: 5px;
+  margin-block-end: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.evo-nav a { padding: 8px 11px; text-decoration: none; }
+.evo-tabs [aria-pressed="true"] { color: var(--blue); border-color: var(--blue); }
+.evo-task-switch { margin-block-end: 12px; }
+.evo-workspace h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.evo-grid, .evo-stats {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 10px 0 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(238px, 100%), 1fr));
+  align-items: start;
+}
+.evo-stats dd { margin: 5px 0 0; font-size: 1.5rem; font-weight: 700; }
+.evo-week ul { padding-inline-start: 18px; margin: 10px 0; color: var(--muted); overflow-wrap: anywhere; }
+.evo-card { display: grid; gap: 10px; overflow-wrap: anywhere; }
+.evo-card header, .evo-board header { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.evo-card [data-evo-preview]:empty { display: none; }
+.evo-muted, .evo-empty { color: var(--muted); }
+.evo-search { display: grid; gap: 4px; max-width: 360px; margin-block-start: 12px; }
+.evo-workspace input:not([type="checkbox"]), .evo-board select, .evo-workspace select, .evo-workspace textarea {
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: inherit;
+  background: var(--sidebar);
+}
+.evo-workspace form [data-evo-fields] { display: grid; gap: 12px; }
+.evo-steps { display: grid; gap: 5px; }
+.evo-checkbox { display: flex; align-items: baseline; gap: 8px; }
+.evo-checkbox input, .evo-steps progress, .evo-card progress { accent-color: var(--accent); }
+.evo-image { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; }
+.evo-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(225px, 1fr);
+  gap: 10px;
+  overflow: auto;
+  margin-block-start: 10px;
+  padding-block-end: 7px;
+  scroll-snap-type: x proximity;
+}
+.evo-board section { scroll-snap-align: start; }
+.evo-board section > p { margin-block-start: 10px; }
+.evo-board :is(h3,strong,p) { margin: 0; overflow-wrap: anywhere; }
+.evo-task-card {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 11px;
+  margin-top: 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--sidebar);
+}
+.evo-task-card label { display: grid; max-width: 100%; gap: 4px; color: var(--muted); }
+.evo-task-card[draggable] { cursor: grab; }
+.evo-mini-list, .evo-search-results { list-style: none; padding: 0; margin: 8px 0 0; }
+.evo-mini-list li, .evo-search-results a {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.evo-mini-list small, .evo-search-results span { color: var(--muted); }
+.evo-search-results { overflow: auto; max-height: min(52dvh, 430px); }
+.evo-event-dot { flex: 0 0 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--blue); }
+.evo-dashboard { margin-top: 16px; }
+.evo-print { display: none; }
+.evo-table { overflow: auto; }
+.evo-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.evo-table :is(th,td) { border-bottom: 1px solid var(--border); padding: 9px; white-space: nowrap; }
+@media print {
+  body:has(> .evo-print) > :not(.evo-print) { display: none !important; }
+  .evo-print { display: block; background: white; color: black; padding: 14px; }
+}
+@media (max-width: 620px) {
+  .evo-nav { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; }
+  .evo-nav a { flex: 0 0 auto; scroll-snap-align: start; }
+  .evo-tabs button { min-height: 42px; }
+  .evo-board { grid-auto-columns: minmax(205px, 78%); }
+  .calendar-day { gap: 2px; padding-inline: 2px; }
+}

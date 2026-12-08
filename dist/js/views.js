@@ -50,7 +50,7 @@ function productivity(tasks, today) {
   </div>`
 }
 
-export function dashboard(tasks, name, now) {
+export function dashboard(tasks, name, now, items = [], layout = '1111') {
   const today = dateKey(now)
   const open = tasks.filter(task => !task.completedAt)
   const due = open.filter(task => task.due === today)
@@ -66,7 +66,7 @@ export function dashboard(tasks, name, now) {
         <div class="hero-date">${icon('calendar')} ${dayLabel(now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
         <h1 id="greeting">${greeting}${name ? `, ${escapeText(name)}` : ''}<span>.</span></h1>
         <p>Organize. Evolua. Conquiste.</p>
-        <a class="hero-link secondary" href="#agenda">${icon('calendar')} Abrir agenda</a>
+        <div class="module-actions"><a class="hero-link secondary" href="#agenda">${icon('calendar')} Abrir agenda</a><a class="hero-link secondary" href="#planejamento">Planejar semana</a></div>
       </div>
     </section>
     <section class="overview" aria-labelledby="overview-title">
@@ -87,7 +87,23 @@ export function dashboard(tasks, name, now) {
         <div class="widget-head"><div><h2>Prazos</h2><p>Tarefas pendentes com data definida</p></div><a class="text-link" href="#tarefas">Ver tarefas</a></div>
         ${taskList(upcoming, emptyState('calendar', 'Nenhum prazo pendente', 'Adicione um prazo para acompanhar suas próximas entregas.', '<button class="text-link" data-create type="button">Criar tarefa</button>'), today, true)}
       </section>
+    </div>
+    <div class="dashboard-panels evo-dashboard">
+      <section class="panel widget" ${layout[0]==='1'?'':'hidden'}><div class="widget-head"><h2>Metas em andamento</h2><a class="text-link" href="#planejamento?aba=goal">Ver metas</a></div>
+      ${dashboardItems(items.filter(item=>item.kind==='goal' && !item.detail.completedAt),'Nenhuma meta em andamento.')}</section>
+      <section class="panel widget" ${layout[1]==='1'?'':'hidden'}><div class="widget-head"><h2>Próximos compromissos</h2><a class="text-link" href="#agenda">Ver agenda</a></div>
+      ${dashboardItems(items.filter(item=>item.kind==='event' && item.due>=today),'Nenhum compromisso futuro.')}</section>
+      <section class="panel widget" ${layout[2]==='1'?'':'hidden'}><div class="widget-head"><h2>Rotinas</h2><a class="text-link" href="#planejamento?aba=routine">Ver rotinas</a></div>
+      ${dashboardItems(items.filter(item=>item.kind==='routine'),'Nenhuma rotina cadastrada.')}</section>
+      <section class="panel widget" ${layout[3]==='1'?'':'hidden'}><div class="widget-head"><h2>Patrimônio</h2><a class="text-link" href="#financeiro">Abrir Financeiro</a></div>
+      <p class="evo-muted">Consulte o patrimônio e os investimentos no Financeiro.</p></section>
     </div>`
+}
+
+function dashboardItems(items, empty) {
+  return items.length ? '<ul class="evo-mini-list">' + items.slice().sort((a,b)=>(a.due??'9999').localeCompare(b.due??'9999')).slice(0,4)
+    .map(item=>`<li><strong>${escapeText(item.title)}</strong>${item.due ? '<small>' + dayLabel(fromKey(item.due),{dateStyle:'short'}) + '</small>' : ''}</li>`).join('') + '</ul>' :
+    `<p class="evo-muted">${empty}</p>`
 }
 
 export function tasksView(status, query) {
@@ -118,10 +134,14 @@ export function taskResults(tasks, status, query, today) {
   return taskList(filtered, empty, today)
 }
 
-export function agenda(tasks, cursor, period, selected, now) {
+export function agenda(tasks, cursor, period, selected, now, items = []) {
   const days = agendaDays(cursor, period)
   const today = dateKey(now)
   const scheduled = tasks.filter(task => task.due === selected)
+  const dated = items.filter(item=>['goal','event'].includes(item.kind) && item.due)
+  const planned = dated.filter(item=>item.due===selected)
+  const plannedCounts = new Map()
+  for (const item of dated) plannedCounts.set(item.due,(plannedCounts.get(item.due)??0)+1)
   const label = period === 'month' ? dayLabel(cursor, { month: 'long', year: 'numeric' }) : period === 'week'
     ? `${dayLabel(days[0], { day: 'numeric', month: 'short' })} a ${dayLabel(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`
     : dayLabel(cursor, { day: 'numeric', month: 'long', year: 'numeric' })
@@ -147,11 +167,13 @@ export function agenda(tasks, cursor, period, selected, now) {
       <div class="calendar">${'<span></span>'.repeat(padding)}${days.map(day => {
         const key = dateKey(day)
         const count = counts.get(key) ?? 0
-        return `<button class="calendar-day ${key === today ? 'today' : ''}" type="button" data-date="${key}" aria-pressed="${key === selected}" aria-label="${dayLabel(day, { day: 'numeric', month: 'long' })}, ${count} tarefas"><span>${day.getDate()}</span>${count ? `<small>${count}</small>` : ''}</button>`
+        const plannedCount = plannedCounts.get(key) ?? 0
+        return `<button class="calendar-day ${key === today ? 'today' : ''}" type="button" data-date="${key}" aria-pressed="${key === selected}" aria-label="${dayLabel(day, { day: 'numeric', month: 'long' })}, ${count} tarefas${plannedCount ? ', '+plannedCount+' metas ou compromissos' : ''}"><span>${day.getDate()}</span>${count ? `<small>${count}</small>` : ''}${plannedCount ? '<i class="evo-event-dot" aria-hidden="true"></i>' : ''}</button>`
       }).join('')}</div>` : ''}
     </section>
     <section class="panel collection agenda-detail">
-      <div class="collection-controls"><h2>${dayLabel(fromKey(selected), { weekday: 'long', day: 'numeric', month: 'long' })}</h2><button type="button" class="secondary" data-create="${selected}">${icon('plus')} Agendar tarefa</button></div>
-      ${taskList(scheduled, emptyState('calendar', 'Dia livre', 'Nenhuma tarefa agendada para esta data.'), today)}
+      <div class="collection-controls"><h2>${dayLabel(fromKey(selected), { weekday: 'long', day: 'numeric', month: 'long' })}</h2><div class="module-actions"><button type="button" class="secondary" data-create="${selected}">${icon('plus')} Agendar tarefa</button><a class="secondary" href="#planejamento?aba=event&data=${selected}&novo=1">Novo compromisso</a></div></div>
+      ${taskList(scheduled, emptyState('calendar', 'Sem tarefas', 'Nenhuma tarefa agendada para esta data.'), today)}
+      ${planned.length ? '<ul class="evo-mini-list">' + planned.map(item=>`<li><strong>${escapeText(item.title)}</strong><small>${item.kind==='goal'?'Meta':'Compromisso'}${item.detail.time?' · '+escapeText(item.detail.time):''}</small></li>`).join('') + '</ul>' : ''}
     </section>`
 }

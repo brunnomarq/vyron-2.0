@@ -64,7 +64,7 @@ export async function mountLibrary(view) {
   const root = document.createElement('div')
   root.className = 'library workspace-module'
   root.innerHTML = `<header class="module-heading"><h1>Biblioteca de arquivos</h1>
-    <div class="module-actions"><button class="secondary" type="button" data-category>Nova categoria</button><label for="library-upload" class="primary library-upload-button">Enviar arquivos</label>
+    <div class="module-actions"><button class="secondary" type="button" data-trash-mode aria-pressed="false">Lixeira de arquivos</button><button class="secondary" type="button" data-category>Nova categoria</button><label for="library-upload" class="primary library-upload-button">Enviar arquivos</label>
     <input id="library-upload" type="file" accept="${accepts}" multiple></div></header>
     <section class="module-panel library-drop"><p>Arraste arquivos para cá ou selecione <strong>Enviar arquivos</strong>.</p>
     <label>Categoria do envio <select data-upload-category></select></label><p data-limits>Consultando limites…</p>
@@ -73,6 +73,7 @@ export async function mountLibrary(view) {
     <p class="module-status" role="status"></p><div class="module-filters">
     <label>Pesquisar pelo nome <input type="search" data-search autocomplete="off"></label>
     <label>Categoria <select data-filter-category></select></label>
+    <label>Pasta <select data-filter-folder></select></label>
     <label>Formato <select data-filter-format>${options([['','Todos'],...Object.keys(formats).map(ext => [ext,ext.toUpperCase()])])}</select></label>
     </div><div data-file-list aria-busy="true"><p>Carregando arquivos…</p></div>`
   view.replaceChildren(root)
@@ -83,6 +84,8 @@ export async function mountLibrary(view) {
   const status = root.querySelector('.module-status')
   const uploadCategory = root.querySelector('[data-upload-category]')
   const categoryFilter = root.querySelector('[data-filter-category]')
+  const folderFilter = root.querySelector('[data-filter-folder]')
+  const trashMode = root.querySelector('[data-trash-mode]')
   const reports = root.querySelector('[data-upload-results]')
   const abort = new AbortController()
   window.addEventListener('pagehide', () => abort.abort(), { signal: abort.signal, once: true })
@@ -96,18 +99,22 @@ export async function mountLibrary(view) {
     const q = root.querySelector('[data-search]').value.trim().toLocaleLowerCase('pt-BR')
     const category = categoryFilter.value
     const format = root.querySelector('[data-filter-format]').value
-    const matched = files.filter(file => (!category || file.category === category) &&
+    const folder = folderFilter.value
+    const isTrash = trashMode.getAttribute('aria-pressed')==='true'
+    const matched = files.filter(file => Boolean(file.discarded_at)===isTrash && (!folder || file.folder===folder) && (!category || file.category === category) &&
       (!format || file.extension === format) && file.file_name.toLocaleLowerCase('pt-BR').includes(q))
     list.innerHTML = matched.length ? '<ul class="library-files">' + matched.map(file => {
-      const buttons = file.state === 'ready'
+      const buttons = isTrash ? linkedButton('restore',file,'Restaurar') :
+        file.state === 'ready'
         ? (previewable(file) ? linkedButton('view', file, 'Visualizar') : '') + linkedButton('download', file, 'Baixar') + linkedButton('edit', file, 'Editar')
         : ''
       const state = { pending: 'Envio incompleto. Selecione o mesmo arquivo para retomar.', deleting: 'Exclusão pendente.' }[file.state]
       return `<li class="module-panel"><div><strong>${escape(file.file_name)}</strong>
-        <small>${escape(file.category)} · ${escape(file.extension.toUpperCase())} · ${sizeLabel(file.file_size)} · ${fileDate(file.created_at)}</small>
+        <small>${file.folder ? escape(file.folder)+' / ' : ''}${escape(file.category)} · ${escape(file.extension.toUpperCase())} · ${sizeLabel(file.file_size)} · ${fileDate(file.created_at)}</small>
+        ${isTrash ? '<small>Excluído em '+fileDate(file.discarded_at)+'</small>' : ''}
         ${file.description ? '<p>' + escape(file.description) + '</p>' : ''}
         ${state ? '<small>' + state + '</small>' : ''}</div>
-        <div class="module-actions">${buttons}${linkedButton('delete', file, file.state === 'deleting' ? 'Concluir exclusão' : 'Excluir')}</div></li>`
+        <div class="module-actions">${buttons}${linkedButton(isTrash || file.state!=='ready' ? 'delete' : 'trash', file, isTrash ? 'Apagar definitivamente' : file.state === 'deleting' ? 'Concluir exclusão' : file.state==='ready'?'Mover para a lixeira':'Excluir')}</div></li>`
     }).join('') + '</ul>' : '<p class="module-panel library-empty">Nenhum arquivo encontrado.</p>'
   }
 
@@ -119,6 +126,8 @@ export async function mountLibrary(view) {
     const choices = categoryChoices.map(name => [name, name])
     uploadCategory.innerHTML = options(choices, uploadCategory.value || 'Outros')
     categoryFilter.innerHTML = options([['','Todas'], ...choices], categoryFilter.value)
+    const folders=[...new Set(items.map(item=>item.folder).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'))
+    folderFilter.innerHTML=options([['','Todas'],...folders.map(name=>[name,name])],folderFilter.value)
     display()
   }
 
@@ -139,7 +148,7 @@ export async function mountLibrary(view) {
       progress(0)
       try {
         const saved = await uploadUserFile(client, file, category, limits, progress, abort.signal)
-        result.textContent = file.name + (saved.duplicate ? ' · já está na biblioteca.' : ' · enviado.')
+        result.textContent = file.name + (saved.file.discarded_at ? ' · está na lixeira. Restaure para voltar à biblioteca.' : saved.duplicate ? ' · já está na biblioteca.' : ' · enviado.')
       } catch (error) {
         result.textContent = file.name + ' · ' + errorText(error)
         result.className = 'module-error'
@@ -158,6 +167,7 @@ export async function mountLibrary(view) {
     const dialog = showDialog('Editar arquivo', `<form class="module-form">
       <label>Nome <input name="name" maxlength="240" required value="${escape(file.file_name)}"></label>
       <label>Categoria <select name="category">${category}</select></label>
+      <label>Pasta <input name="folder" maxlength="100" value="${escape(file.folder)}" placeholder="Ex.: Estudos"></label>
       <label>Descrição <textarea name="description" maxlength="1000" rows="4">${escape(file.description)}</textarea></label>
       <p role="status"></p><button class="primary" type="submit">Salvar</button></form>`, root)
     const form = dialog.querySelector('form')
@@ -168,7 +178,7 @@ export async function mountLibrary(view) {
       button.disabled = true
       try {
         checked(await client.from('user_files').update({
-          file_name: values.get('name').trim(), category: values.get('category'), description: values.get('description').trim(),
+          file_name: values.get('name').trim(), category: values.get('category'), folder: values.get('folder').trim(), description: values.get('description').trim(),
         }).eq('id', file.id).select('id').single())
         dialog.close()
         await refresh()
@@ -211,6 +221,12 @@ export async function mountLibrary(view) {
     send([...event.dataTransfer.files])
   })
   toolbar.addEventListener('input', display)
+  trashMode.addEventListener('click',()=>{
+    const isTrash=trashMode.getAttribute('aria-pressed')==='true'
+    trashMode.setAttribute('aria-pressed',String(!isTrash))
+    trashMode.textContent=isTrash?'Lixeira de arquivos':'Voltar aos arquivos'
+    display()
+  })
   list.addEventListener('click', async event => {
     const control = event.target.closest('[data-action]')
     if (!control) return
@@ -222,6 +238,16 @@ export async function mountLibrary(view) {
         case 'view': await previewFile(client, file, root); break
         case 'download': clickDownload(await signedFile(client, file, true)); break
         case 'edit': edit(file); break
+        case 'trash':
+        case 'restore': {
+          const deleted = control.dataset.action==='trash'
+          if (deleted && !confirm('Mover este arquivo para a lixeira?')) break
+          checked(await client.from('user_files').update({discarded_at:deleted?new Date().toISOString():null})
+            .eq('id',file.id).eq('state','ready').select('id').single())
+          await refresh()
+          status.textContent=deleted?'Arquivo movido para a lixeira.':'Arquivo restaurado.'
+          break
+        }
         case 'delete': {
           if (!confirm('Excluir este arquivo e remover seus anexos em todo o VYRON?')) break
           await deleteUserFile(client, file.id)
@@ -259,7 +285,7 @@ export async function openAttachments(kind, targetId) {
   try {
     const client = await getSupabaseClient()
     if (!client) throw new Error('Entre com sua conta para vincular arquivos.')
-    const files = (await fileRows(client)).filter(file => file.state === 'ready')
+    const files = (await fileRows(client)).filter(file => file.state === 'ready' && !file.discarded_at)
     const links = () => client.from('file_attachments').select('file_id').eq('kind', kind).eq('target_id', targetId).order('file_id')
     async function refresh() {
       const current = new Set((await rows(links)).map(row => row.file_id))

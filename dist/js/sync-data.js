@@ -8,7 +8,7 @@ const taskConflict = { onConflict: 'user_id,id', ignoreDuplicates: true, default
 const preferenceConflict = { onConflict: 'user_id,key' }
 const fields = {
   id: 'id', title: 'title', description: 'description', category: 'category',
-  due: 'due', priority: 'priority', createdAt: 'created_at_ms', completedAt: 'completed_at_ms',
+  due: 'due', priority: 'priority', createdAt: 'created_at_ms', completedAt: 'completed_at_ms', kanbanColumn: 'kanban_column',
 }
 let migration
 

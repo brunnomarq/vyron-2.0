@@ -1,15 +1,21 @@
 import { authConfigured, getDatabaseName } from './auth-client.js?v=9'
-import { deleteTask, listTasks, listPreferences, savePreference, saveTask, syncLocalTasks, updateTask } from './sync-data.js?v=13'
+import { deleteTask, listTasks, listPreferences, savePreference, saveTask, syncLocalTasks, updateTask } from './sync-data.js?v=14'
 import { dateKey, fromKey, moveAgenda } from './dates.js'
-import { mountFinance } from './finance.js?v=9'
-import { mountLibrary, openAttachments } from './library.js?v=9'
-import { mountEntries } from './entries.js?v=9'
+import { mountProtectedFinance, mountPinSettings } from './finance-pin.js?v=14'
+import { mountLibrary, openAttachments } from './library.js?v=14'
+import { mountEntries } from './entries.js?v=14'
 import { mountPushSettings } from './push.js?v=10'
 import { mountThemeSettings, readLegacyTheme, useAccountTheme } from './theme.js?v=12'
 import { icon } from './icons.js'
-import { agenda, dashboard, priorities, taskResults, tasksView } from './views.js'
+import { agenda, dashboard, priorities, taskResults, tasksView } from './views.js?v=14'
+import { backupWorkspace, readItems } from './evolution-data.js?v=14'
+import { mountEvolution } from './evolution.js?v=14'
+import { boardColumns, kanban, taskPlacement } from './kanban.js?v=14'
+import { useGlobalSearch } from './global-search.js?v=14'
 
 const routes = { dashboard: 'Dashboard', tarefas: 'Tarefas', agenda: 'Agenda', financeiro: 'Financeiro', arquivos: 'Biblioteca de arquivos', notas: 'Notas', estudos: 'Estudos', diario: 'Diário', configuracoes: 'Configurações' }
+const extraRoutes = { planejamento:'Planejamento', rapidas:'Notas rápidas', evolucao:'Evolução', conhecimento:'Estudos e conhecimento', sistema:'Central do VYRON', colunas:'Colunas do Kanban' }
+Object.assign(routes, extraRoutes)
 const entryKinds = { notas: 'notes', estudos: 'study', diario: 'journal' }
 const taskRoutes = new Set(['dashboard', 'tarefas', 'agenda'])
 const view = document.querySelector('#view')
@@ -21,6 +27,13 @@ const profileForm = document.querySelector('#profile-form')
 const changes = typeof BroadcastChannel === 'function' ? new BroadcastChannel(`${getDatabaseName()}-updates`) : null
 
 let route = 'dashboard'
+let subsection
+let personalItems = []
+let itemRequest
+let boardMode = false
+let backupDate
+let draggedTask
+let dashboardLayout = '1111'
 let tasks = []
 let name = ''
 let ready = false
@@ -35,6 +48,49 @@ let period = 'week'
 let selected = dateKey()
 let cursor = fromKey(selected)
 let toastTimeout
+
+const evolutionContext = {
+  tasks: () => tasks,
+  items: () => personalItems,
+  changed: () => { changes?.postMessage('items'); refreshPersonal().catch(()=>{}) },
+  refresh: () => refreshPersonal(),
+}
+const openGlobalSearch = useGlobalSearch(document.querySelector('#search-dialog'),evolutionContext)
+document.querySelector('#global-search').addEventListener('click',openGlobalSearch)
+
+async function refreshPersonal() {
+  if (!authConfigured) return
+  itemRequest ??= readItems().then(items => {
+    if (JSON.stringify(items) === JSON.stringify(personalItems)) return
+    personalItems = items
+    if (ready && taskRoutes.has(route) && !draggedTask) render()
+  }).finally(() => { itemRequest = undefined })
+  return itemRequest
+}
+
+function mountDashboardLayout() {
+  const panel = document.createElement('section')
+  panel.className = 'module-panel evo-card'
+  panel.innerHTML = `<h2>Widgets do Dashboard</h2><form class="module-form">
+    ${['Metas em andamento','Próximos compromissos','Rotinas','Patrimônio'].map((label,index)=>
+      `<label class="evo-checkbox"><input type="checkbox" value="${index}" ${dashboardLayout[index]==='1'?'checked':''}> ${label}</label>`).join('')}
+    <button class="secondary">Salvar painel</button><p role="status"></p></form>`
+  view.append(panel)
+  panel.querySelector('form').addEventListener('submit',async event=>{
+    event.preventDefault()
+    const button=panel.querySelector('button')
+    const status=panel.querySelector('[role=status]')
+    button.disabled=true
+    try {
+      const layout=Array.from(panel.querySelectorAll('input'),input=>input.checked?'1':'0').join('')
+      await savePreference('dashboard',layout)
+      dashboardLayout=layout
+      changes?.postMessage('refresh')
+      status.textContent='Painel salvo.'
+    } catch {status.textContent='Não foi possível salvar. Confira a conexão.'}
+    finally {button.disabled=false}
+  })
+}
 
 for (const slot of document.querySelectorAll('[data-icon]')) {
   slot.innerHTML = icon(slot.dataset.icon)
@@ -58,13 +114,19 @@ function updateResults() {
 }
 
 function render() {
-  if (route === 'configuracoes') {
+  if (Object.hasOwn(extraRoutes,route)) {
+    if (!view.querySelector('[data-evolution="'+route+'"]')) mountEvolution(view,route,evolutionContext,subsection)
+  } else if (route === 'configuracoes') {
     if (!view.querySelector('.theme-settings')) {
       mountThemeSettings(view, authConfigured ? saveTheme : undefined)
       mountPushSettings(view)
+      if (authConfigured) {
+        mountDashboardLayout()
+        mountPinSettings(view)
+      }
     }
   } else if (route === 'financeiro') {
-    if (!view.querySelector('.finance')) mountFinance(view)
+    if (!view.querySelector('.finance-shell')) mountProtectedFinance(view)
   } else if (route === 'arquivos') {
     if (!view.querySelector('.library')) mountLibrary(view)
   } else if (Object.hasOwn(entryKinds, route)) {
@@ -74,16 +136,23 @@ function render() {
     return
   }
   const now = new Date()
-  if (route === 'dashboard') view.innerHTML = dashboard(tasks, name, now)
+  if (route === 'dashboard') view.innerHTML = dashboard(tasks, name, now, personalItems, dashboardLayout)
   if (route === 'tarefas') {
-    view.innerHTML = tasksView(status, search)
-    updateResults()
+    const toolbar = `<div class="evo-tabs evo-task-switch" role="group" aria-label="Visualização das tarefas">
+      <button type="button" class="secondary" data-task-mode="list" aria-pressed="${!boardMode}">Lista</button>
+      <button type="button" class="secondary" data-task-mode="board" aria-pressed="${boardMode}">Kanban</button></div>`
+    view.innerHTML = toolbar + (boardMode ? kanban(tasks,personalItems) : tasksView(status, search))
+    if (!boardMode) updateResults()
   }
-  if (route === 'agenda') view.innerHTML = agenda(tasks, cursor, period, selected, now)
+  if (route === 'agenda') view.innerHTML = agenda(tasks, cursor, period, selected, now, personalItems)
 }
 
 function navigate() {
-  const requested = location.hash.slice(1)
+  const [requested, parameterString] = location.hash.slice(1).split('?')
+  const params = new URLSearchParams(parameterString)
+  const due = params.get('data')
+  subsection = { mode:params.get('aba'), date:/^\d{4}-\d{2}-\d{2}$/.test(due??'')?due:undefined, create:params.has('novo') }
+  if (Object.hasOwn(extraRoutes,requested)) view.replaceChildren()
   route = Object.hasOwn(routes, requested) ? requested : 'dashboard'
   document.querySelector('#current-route').textContent = routes[route]
   document.title = `${routes[route]} · VYRON`
@@ -92,6 +161,7 @@ function navigate() {
     else link.removeAttribute('aria-current')
   }
   render()
+  if (taskRoutes.has(route)) refreshPersonal().catch(()=>{})
   document.querySelector('#new-task').hidden = !taskRoutes.has(route)
   document.querySelector('#local-data').hidden = authConfigured || !taskRoutes.has(route)
   document.querySelector('#task-sync').hidden = !authConfigured || !taskRoutes.has(route)
@@ -140,7 +210,9 @@ async function refresh() {
   const previous = document.activeElement
   const data = previous?.dataset
   const savedName = preferences.name ?? ''
-  const changed = !ready || savedName !== name || JSON.stringify(records) !== JSON.stringify(tasks)
+  const layout = preferences.dashboard ?? '1111'
+  const changed = !ready || savedName !== name || layout !== dashboardLayout || JSON.stringify(records) !== JSON.stringify(tasks)
+  dashboardLayout = layout
   ready = true
   taskStorageFailed = false
   tasks = records
@@ -177,7 +249,13 @@ async function runSync({ manual = false, legacy = false } = {}) {
   }
   try {
     await refresh()
+    if (taskRoutes.has(route)) refreshPersonal().catch(()=>{})
     if (!authConfigured) return
+    const today=dateKey()
+    if (backupDate!==today) {
+      backupDate=today
+      backupWorkspace().catch(()=>{backupDate=undefined})
+    }
     if (recoveryFailed) {
       setSyncStatus('Importação pendente')
       syncResult.textContent = 'As tarefas da conta carregaram, mas as tarefas antigas deste aparelho ainda não foram importadas. Toque em Sincronizar agora para tentar novamente.'
@@ -237,6 +315,47 @@ function changeAgenda(date) {
   selected = dateKey(date)
 }
 
+async function moveTask(id,column) {
+  const task = findTask(id)
+  if (!task || !boardColumns(personalItems).some(item=>item.id===column)) return
+  try {
+    await updateTask(id,taskPlacement(task,column))
+    changes?.postMessage('tasks')
+    await refresh()
+  } catch { notify('Não foi possível mover a tarefa.',true); render() }
+}
+view.addEventListener('change',event=>{
+  if (event.target.dataset.kanbanSelect) moveTask(event.target.dataset.kanbanSelect,event.target.value)
+})
+view.addEventListener('dragstart',event=>{
+  const card=event.target.closest('[data-kanban-task]')
+  if (!card) return
+  draggedTask=card.dataset.kanbanTask
+  event.dataTransfer.setData('text/plain',draggedTask)
+  event.dataTransfer.effectAllowed='move'
+})
+view.addEventListener('dragend',()=>{ draggedTask=undefined })
+view.addEventListener('dragover',event=>{
+  if (draggedTask && event.target.closest('[data-kanban-column]')) event.preventDefault()
+})
+view.addEventListener('drop',event=>{
+  const column=event.target.closest('[data-kanban-column]')
+  if (!column || !draggedTask) return
+  event.preventDefault()
+  const task=draggedTask
+  draggedTask=undefined
+  moveTask(task,column.dataset.kanbanColumn)
+})
+window.addEventListener('keydown',event=>{
+  if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.repeat) return
+  const key=event.key.toLowerCase()
+  if (key==='k') { event.preventDefault(); if(!document.querySelector('dialog[open]')) openGlobalSearch(); return }
+  if (!event.shiftKey || document.querySelector('dialog[open]')) return
+  const target=({a:'agenda',n:'rapidas?novo=1',s:'configuracoes',d:'dashboard'})[key]
+  if (key==='t') { event.preventDefault(); editTask(null,route==='agenda'?selected:'') }
+  else if (target) { event.preventDefault(); location.hash=target }
+})
+
 document.querySelector('#new-task').addEventListener('click', () => editTask(null, route === 'agenda' ? selected : ''))
 document.querySelector('#profile').addEventListener('click', () => {
   if (!ready) return
@@ -255,6 +374,7 @@ view.addEventListener('click', async event => {
   const button = event.target.closest('button')
   if (!button || !ready) return
   const data = button.dataset
+  if (data.taskMode) { boardMode = data.taskMode==='board'; render(); return }
 
   if (Object.hasOwn(data, 'create')) editTask(null, data.create)
   if (data.edit) {
@@ -286,7 +406,7 @@ view.addEventListener('click', async event => {
       const task = findTask(data.complete)
       if (!task) return
       const { completedAt } = await updateTask(task.id, {
-        completedAt: task.completedAt ? null : Date.now(),
+        completedAt: task.completedAt ? null : Date.now(), kanbanColumn:null,
       })
       changes?.postMessage('tasks')
       await refresh()

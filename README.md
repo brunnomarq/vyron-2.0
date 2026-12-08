@@ -83,3 +83,20 @@ Aplique `20261202000300_file_library.sql` depois das migrações do Financeiro. 
 - **macOS:** no Chrome ou Edge, use a instalação do navegador. No Safari compatível, use **Arquivo → Adicionar ao Dock**.
 
 O service worker oferece uma tela offline e recursos estáticos. Dados financeiros, arquivos e resultados autenticados são buscados pela sessão do VYRON e ficam fora do cache offline. Por isso, a abertura a frio sem internet mostra uma tela de reconexão.
+
+## Evolution Update
+
+O VYRON continua sendo um aplicativo estático em HTML, CSS e JavaScript, com o Supabase para login, banco e arquivos privados.
+
+- **Tarefas, Agenda e Planejamento.** O Kanban usa a tabela de tarefas existente. Mover um cartão para Concluídas registra a conclusão para o Dashboard, a Agenda e os relatórios. Em telas de toque, use o seletor Mover. Planejamento reúne a semana, compromissos, metas com etapas, rotinas e histórico de sessões de foco.
+- **Evolução e conhecimento.** Abra Evolução para relatórios mensais, XP, conquistas e Vision Board. As imagens vêm da Biblioteca e usam links temporários. Conhecimento reúne cursos, livros, flashcards, trilhas e páginas relacionadas. O Diário mantém os registros anteriores e ganha busca e campo de reflexão.
+- **Central.** Mostra prazos dos próximos sete dias, atividade e lixeira. A lixeira permite recuperar novos itens, tarefas e registros pessoais excluídos após a atualização. Arquivos têm lixeira própria. O backup automático diário roda na primeira abertura online e guarda tarefas, notas, diário e planejamento. A restauração inclui dados faltantes, mantém os atuais e preserva exclusões já registradas. O backup diário não inclui finanças nem arquivos binários. A exportação de planejamento oferece JSON, CSV e PDF pelo menu de impressão.
+- **Financeiro.** O PIN é verificado pelo banco. O Supabase guarda o hash bcrypt com salt em um esquema privado e aplica o limite de tentativas e a validade por sessão. O PIN pode ser cadastrado no Financeiro ou alterado em Configurações. Após o cadastro, as políticas do banco também bloqueiam acesso direto às tabelas financeiras sem desbloqueio. O planejamento inclui cartões sem dados de pagamento, assinaturas, compras, contas recorrentes, bens, dívidas, metas e cenários de juros compostos. A simulação é uma estimativa.
+- **Atalhos.** Ctrl/Cmd + K abre busca. Ctrl/Cmd + Shift + T cria tarefa, + N cria nota rápida, + A abre a Agenda, + D abre o Dashboard e + S abre Configurações. Os widgets do painel podem ser ocultados em Configurações.
+- **VYRON AI.** A interface informa que a integração está indisponível. Para conectar um provedor, a próxima implementação deve usar uma Edge Function autenticada, verificar acesso aos registros pelo usuário, solicitar autorização específica para os dados enviados e armazenar a chave apenas nas variáveis privadas do servidor.
+
+### Implantação
+
+Aplique no Supabase as migrações `20261207000100_evolution_workspace.sql` e `20261207000200_evolution_finance.sql`, nessa ordem, antes da publicação do site. A primeira cria uma cópia privada dos registros das tabelas alteradas antes da mudança. As migrações acrescentam colunas, funções e políticas e mantêm os identificadores existentes. A primeira salva os itens pessoais, a lixeira e os backups. A segunda protege as tabelas do Financeiro quando o usuário cadastra o PIN.
+
+O arquivo `dist/js/app.js` liga os módulos à navegação e à sincronização. `evolution-data.js` centraliza as operações com registros pessoais e `evolution-model.js` calcula os resumos. `finance-pin.js` controla a exibição do módulo e delega a proteção ao banco.
