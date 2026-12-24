@@ -1,22 +1,27 @@
-import { authConfigured, getDatabaseName } from './auth-client.js?v=9'
+import { authConfigured, getDatabaseName, getSupabaseClient } from './auth-client.js?v=9'
 import { deleteTask, listTasks, listPreferences, savePreference, saveTask, syncLocalTasks, updateTask } from './sync-data.js?v=14'
 import { dateKey, fromKey, moveAgenda } from './dates.js'
-import { mountProtectedFinance } from './finance-pin.js?v=15'
-import { mountLibrary, openAttachments } from './library.js?v=14'
-import { mountEntries } from './entries.js?v=14'
+import { mountFinance } from './finance.js?v=17'
+import { mountFinancePlans } from './finance-plans.js?v=17'
+import { mountLibrary, openAttachments } from './library.js?v=17'
+import { mountEntries } from './entries.js?v=17'
 import { mountPushSettings } from './push.js?v=10'
 import { mountThemeSettings, readLegacyTheme, useAccountTheme } from './theme.js?v=12'
 import { icon } from './icons.js'
-import { agenda, dashboard, priorities, taskResults, tasksView } from './views.js?v=14'
+import { agenda, dashboard, priorities, taskResults, tasksView } from './views.js?v=17'
 import { backupWorkspace, readItems } from './evolution-data.js?v=14'
-import { mountEvolution } from './evolution.js?v=14'
-import { boardColumns, kanban, taskPlacement } from './kanban.js?v=14'
-import { useGlobalSearch } from './global-search.js?v=14'
+import { mountEvolution } from './evolution.js?v=17'
+import { boardColumns, kanban, taskPlacement } from './kanban.js?v=17'
+import { useGlobalSearch } from './global-search.js?v=17'
 
-const routes = { dashboard: 'Dashboard', tarefas: 'Tarefas', agenda: 'Agenda', financeiro: 'Financeiro', arquivos: 'Biblioteca de arquivos', notas: 'Notas', estudos: 'Estudos', diario: 'Diário', configuracoes: 'Configurações' }
-const extraRoutes = { planejamento:'Planejamento', rapidas:'Notas rápidas', evolucao:'Evolução', conhecimento:'Estudos e conhecimento', sistema:'Central do VYRON', colunas:'Colunas do Kanban' }
-Object.assign(routes, extraRoutes)
+const routes = { dashboard: 'Dashboard', tarefas: 'Tarefas', agenda: 'Agenda', financeiro: 'Finanças', arquivos: 'Biblioteca de arquivos', caderno: 'Caderno', configuracoes: 'Configurações' }
 const entryKinds = { notas: 'notes', estudos: 'study', diario: 'journal' }
+const legacyRoutes = {
+  notas: ['caderno','notas'], estudos: ['caderno','estudos'], diario: ['caderno','diario'],
+  planejamento: ['tarefas','planejamento'], colunas: ['tarefas','colunas'],
+  rapidas: ['caderno','notas','rapidas'], conhecimento: ['caderno','estudos','conhecimento'],
+  evolucao: ['dashboard','evolucao'], sistema: ['dashboard','central'],
+}
 const taskRoutes = new Set(['dashboard', 'tarefas', 'agenda'])
 const view = document.querySelector('#view')
 const taskDialog = document.querySelector('#task-dialog')
@@ -27,7 +32,9 @@ const profileForm = document.querySelector('#profile-form')
 const changes = typeof BroadcastChannel === 'function' ? new BroadcastChannel(`${getDatabaseName()}-updates`) : null
 
 let route = 'dashboard'
-let subsection
+let subsection = {}
+let openModuleKey
+const taskFilters = { priority: '', from: '', to: '' }
 let personalItems = []
 let itemRequest
 let boardMode = false
@@ -111,23 +118,87 @@ function notify(message, error = false) {
 
 function updateResults() {
   const results = document.querySelector('#results')
-  if (results) results.innerHTML = taskResults(tasks, status, search, dateKey())
+  if (results) results.innerHTML = taskResults(filteredTasks(), status, search, dateKey())
 }
 
+function renderTaskFilters() {
+  const filters = document.createElement('div')
+  filters.className = 'module-filters task-filters'
+  filters.innerHTML = `<label>Prioridade <select data-task-filter="priority"><option value="">Todas</option>
+    ${Object.entries(priorities).map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('')}</select></label>
+    <label>Prazo a partir de <input type="date" data-task-filter="from"></label>
+    <label>Prazo até <input type="date" data-task-filter="to"></label>`
+  filters.querySelectorAll('select,input').forEach(control=>{control.value=taskFilters[control.dataset.taskFilter]})
+  filters.addEventListener('change',event=>{
+    taskFilters[event.target.dataset.taskFilter]=event.target.value
+    const board=view.querySelector('[data-task-board]')
+    if (board) board.innerHTML=kanban(filteredTasks(),personalItems)
+    else updateResults()
+  })
+  return filters
+}
+
+function filteredTasks() {
+  const { priority, from, to } = taskFilters
+  return tasks.filter(task => (!priority || task.priority === priority) &&
+    (!from || task.due >= from) && (!to || task.due && task.due <= to))
+}
+
+function moduleLinks(links, current) {
+  return '<nav class="module-links" aria-label="Seções do módulo">' + links.map(([key,label,href]) =>
+    '<a class="secondary" href="' + href + '"' + (current===key?' aria-current="page"':'') + '>' + label + '</a>').join('') + '</nav>'
+}
+
+function nestedModule(key, links, active, mount) {
+  if (openModuleKey===key) return
+  openModuleKey=key
+  const heading=route==='caderno'?'<div class="page-heading"><h1>Caderno<span>.</span></h1></div>':''
+  view.innerHTML=heading+moduleLinks(links,active)+'<div data-module-content></div>'
+  mount(view.querySelector('[data-module-content]'))
+}
+
+const notebookLinks = [['notas','Notas','#caderno?aba=notas'],['estudos','Estudos','#caderno?aba=estudos'],['diario','Diário','#caderno?aba=diario']]
+const dashboardLinks = [['painel','Visão geral','#dashboard'],['evolucao','Evolução','#dashboard?aba=evolucao'],['central','Central','#dashboard?aba=central']]
+const tasksLinks = [['tarefas','Voltar às tarefas','#tarefas'],['planejamento','Planejamento semanal','#tarefas?aba=planejamento'],['colunas','Colunas do Kanban','#tarefas?aba=colunas']]
+
 function render() {
-  if (Object.hasOwn(extraRoutes,route)) {
-    if (!view.querySelector('[data-evolution="'+route+'"]')) mountEvolution(view,route,evolutionContext,subsection)
-  } else if (route === 'configuracoes') {
+  if (route==='caderno') {
+    const tab=Object.hasOwn(entryKinds,subsection.tab)?subsection.tab:'notas'
+    const mode=tab==='notas' && subsection.subview==='rapidas' || tab==='estudos' && subsection.subview==='conhecimento' ? subsection.subview : ''
+    nestedModule('caderno:'+tab+':'+mode,notebookLinks,tab,host=>{
+      if (!mode) return mountEntries(host,entryKinds[tab],'caderno?aba='+tab)
+      host.insertAdjacentHTML('beforebegin','<p class="module-back"><a class="secondary" href="#caderno?aba='+tab+'">Voltar aos registros</a></p>')
+      mountEvolution(host,mode,evolutionContext,subsection)
+    })
+    return
+  }
+  if (route==='tarefas' && ['planejamento','colunas'].includes(subsection.tab)) {
+    nestedModule('tarefas:'+subsection.tab,tasksLinks,subsection.tab,host=>mountEvolution(host,subsection.tab,evolutionContext,subsection))
+    return
+  }
+  if (route==='dashboard' && ['evolucao','central'].includes(subsection.tab)) {
+    nestedModule('dashboard:'+subsection.tab,dashboardLinks,subsection.tab,host=>mountEvolution(host,subsection.tab==='central'?'sistema':'evolucao',evolutionContext,subsection))
+    return
+  }
+  if (route === 'configuracoes') {
     if (!view.querySelector('.theme-settings')) {
       mountThemeSettings(view, authConfigured ? saveTheme : undefined)
       mountPushSettings(view)
     }
+  } else if (route === 'financeiro' && subsection.tab==='planejamento') {
+    nestedModule('financeiro:planejamento',[['financas','Lançamentos e investimentos','#financeiro'],
+      ['planejamento','Contas recorrentes e planejamento','#financeiro?aba=planejamento']], 'planejamento', async host=>{
+      host.textContent='Carregando planejamento financeiro…'
+      try {
+        const client=await getSupabaseClient()
+        if (client && host.isConnected) mountFinancePlans(host,client,subsection.mode)
+        else host.textContent='Entre na conta para acessar o planejamento financeiro.'
+      } catch { host.textContent='Não foi possível carregar o planejamento financeiro.' }
+    })
   } else if (route === 'financeiro') {
-    if (!view.querySelector('.finance-shell')) mountProtectedFinance(view)
+    if (!view.querySelector('.finance')) mountFinance(view)
   } else if (route === 'arquivos') {
-    if (!view.querySelector('.library')) mountLibrary(view)
-  } else if (Object.hasOwn(entryKinds, route)) {
-    if (!view.querySelector('[data-entries="' + entryKinds[route] + '"]')) mountEntries(view, entryKinds[route], route)
+    if (!view.querySelector('.library') || view.querySelector('.library').dataset.category !== (subsection.category ?? '')) mountLibrary(view,subsection.category)
   } else if (!ready) {
     if (taskStorageFailed) view.innerHTML = '<section class="panel empty" role="alert"><strong>Não foi possível abrir seus dados</strong><p>Confira a conexão e tente atualizar.</p></section>'
     return
@@ -135,7 +206,7 @@ function render() {
   const now = new Date()
   if (route === 'dashboard') {
     const layoutOpen = view.querySelector('.dashboard-layout')?.open
-    view.innerHTML = dashboard(tasks, name, now, personalItems, dashboardLayout)
+    view.innerHTML = moduleLinks(dashboardLinks,'painel') + dashboard(tasks, name, now, personalItems, dashboardLayout)
     if (authConfigured) {
       mountDashboardLayout()
       view.querySelector('.dashboard-layout').open = Boolean(layoutOpen)
@@ -145,18 +216,31 @@ function render() {
     const toolbar = `<div class="evo-tabs evo-task-switch" role="group" aria-label="Visualização das tarefas">
       <button type="button" class="secondary" data-task-mode="list" aria-pressed="${!boardMode}">Lista</button>
       <button type="button" class="secondary" data-task-mode="board" aria-pressed="${boardMode}">Kanban</button></div>`
-    view.innerHTML = toolbar + (boardMode ? kanban(tasks,personalItems) : tasksView(status, search))
+    view.innerHTML = toolbar + (boardMode ? '<div data-task-board>'+kanban(filteredTasks(),personalItems)+'</div>' : tasksView(status, search))
+    view.querySelector('.evo-task-switch').insertAdjacentHTML('beforeend','<a class="secondary" href="#tarefas?aba=planejamento">Planejamento semanal</a>')
+    view.querySelector('.evo-task-switch').insertAdjacentElement('afterend', renderTaskFilters())
     if (!boardMode) updateResults()
   }
   if (route === 'agenda') view.innerHTML = agenda(tasks, cursor, period, selected, now, personalItems)
 }
 
 function navigate() {
-  const [requested, parameterString] = location.hash.slice(1).split('?')
+  let [requested, parameterString] = location.hash.slice(1).split('?')
   const params = new URLSearchParams(parameterString)
+  const legacy = legacyRoutes[requested]
+  if (Array.isArray(legacy)) {
+    const [target,tab,subview] = legacy
+    const section=params.get('aba')
+    params.set('aba',tab)
+    if (section) params.set('secao',section)
+    if (subview) params.set('modo',subview)
+    requested=target
+    history.replaceState(history.state,'','#'+target+'?'+params)
+  }
   const due = params.get('data')
-  subsection = { mode:params.get('aba'), date:/^\d{4}-\d{2}-\d{2}$/.test(due??'')?due:undefined, create:params.has('novo') }
-  if (Object.hasOwn(extraRoutes,requested)) view.replaceChildren()
+  subsection = { tab:params.get('aba'), subview:params.get('modo'), mode:params.get('secao'), category:params.get('categoria'),
+    date:/^\d{4}-\d{2}-\d{2}$/.test(due??'')?due:undefined, create:params.has('novo') }
+  openModuleKey=undefined
   route = Object.hasOwn(routes, requested) ? requested : 'dashboard'
   document.querySelector('#current-route').textContent = routes[route]
   document.title = `${routes[route]} · VYRON`
@@ -299,7 +383,7 @@ window.addEventListener('keydown',event=>{
   const key=event.key.toLowerCase()
   if (key==='k') { event.preventDefault(); if(!document.querySelector('dialog[open]')) openGlobalSearch(); return }
   if (!event.shiftKey || document.querySelector('dialog[open]')) return
-  const target=({a:'agenda',n:'rapidas?novo=1',s:'configuracoes',d:'dashboard'})[key]
+  const target=({a:'agenda',n:'caderno?aba=notas&modo=rapidas&novo=1',s:'configuracoes',d:'dashboard'})[key]
   if (key==='t') { event.preventDefault(); editTask(null,route==='agenda'?selected:'') }
   else if (target) { event.preventDefault(); location.hash=target }
 })

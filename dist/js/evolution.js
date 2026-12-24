@@ -3,7 +3,7 @@ import { dateKey, dayLabel, fromKey, addDays } from './dates.js'
 import { escapeText as esc } from './views.js?v=14'
 import { checked, rows, signedFile } from './library-data.js?v=9'
 import { accountLink, backupWorkspace, manageRecordTrash, purgeItem, readActivity, readBackups, readItems, readRecordTrash, restoreWorkspace, saveItem, trashItem } from './evolution-data.js?v=14'
-import { achievements, hourMinute, kindLabels, listLines, matches, monthSummary, percent, routineScheduled, shortDate, stepsProgress, upcoming, weeklySummary } from './evolution-model.js?v=14'
+import { achievements, hourMinute, kindLabels, listLines, matches, monthSummary, percent, routineScheduled, routineStreak, shortDate, stepsProgress, upcoming, weeklySummary } from './evolution-model.js?v=17'
 
 const field = (key, label, type = 'text', choices) => ({ key, label, type, choices })
 const text = (key, label) => field(key, label, 'textarea')
@@ -98,7 +98,9 @@ function itemCard(row, all, tasks, revealing, date) {
     ${stepList ? `<div class="evo-steps">${stepList}<progress value="${stepsProgress(d)}" max="100" aria-label="Progresso das etapas"></progress></div>` : ''}
     ${row.kind === 'book' ? `<p>Leitura ${percent(d.progress,100)}%</p><progress value="${percent(d.progress,100)}" max="100" aria-label="Progresso da leitura"></progress>` : ''}
     ${row.kind === 'timer' ? '<p>' + hourMinute(Number(d.minutes)||0) + '</p>' : ''}
-    ${row.kind === 'routine' ? `<p>${d.days === 'daily'?'Diária':esc(d.days)} · ${(d.checks ?? []).length} registro(s)</p>` : ''}
+    ${row.kind === 'routine' ? `<p>${d.days === 'daily'?'Diária':esc(d.days)} · ${(d.checks ?? []).length} registro(s)</p>
+      <p>Sequência atual: ${routineStreak(row,fromKey(date))} ${d.days==='daily'?'dias':'semanas'}</p>` : ''}
+    ${row.kind === 'goal' ? `<p>Progresso: ${d.completedAt ? 100 : stepsProgress(d)}%</p>` : ''}
     ${d.completedAt ? '<p>Concluída em ' + shortDate(dateKey(new Date(d.completedAt))) + '</p>' : ''}
     ${row.kind === 'flashcard' ? '<p>' + (Number(d.reviews) || 0) + ' revisões · ' + (d.learned ? 'Aprendido' : 'Em revisão') + '</p>' : ''}
     <div class="module-actions">
@@ -159,8 +161,15 @@ export function mountEvolution(view, route, context, initial = {}) {
       const days = weeklySummary(tasks, items, week)
       const entries = days.flatMap(day=>[...day.tasks,...day.items])
       const high = entries.filter(item=>item.priority==='high' && !item.completedAt).length
+      const first=days[0].date, last=days.at(-1).date
+      const withinWeek = value => value && dateKey(new Date(value))>=first && dateKey(new Date(value))<=last
+      const tasksDone=tasks.filter(task=>withinWeek(task.completedAt)).length
+      const goalsDone=items.filter(item=>item.kind==='goal' && withinWeek(item.detail.completedAt)).length
+      const routineDays=days.flatMap(day=>day.routines.map(routine=>routine.detail.checks?.includes(day.date))).filter(Boolean).length
       body.innerHTML = `<div class="module-heading"><h2>Resumo semanal</h2><div class="module-actions">${button('prev','Semana anterior')}${button('next','Próxima semana')}</div></div>
         <p class="evo-muted">${entries.length} itens planejados · ${high} tarefas de alta prioridade</p>
+        <dl class="evo-stats">${[['Tarefas concluídas',tasksDone],['Metas alcançadas',goalsDone],['Hábitos cumpridos',routineDays]]
+          .map(([label,value])=>`<div class="module-panel"><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
         <div class="evo-grid evo-week">${days.map(day=>`<section class="module-panel"><h3>${dayLabel(fromKey(day.date),{weekday:'long',day:'2-digit',month:'2-digit'})}</h3><ul>
         ${[...day.tasks,...day.items,...day.routines].map(item=>`<li>${esc(item.title)}${item.priority==='high'?' · Alta':''}</li>`).join('') || '<li>Dia livre</li>'}
         </ul>${button('event-day','Novo compromisso',day.date)}</section>`).join('')}</div>`

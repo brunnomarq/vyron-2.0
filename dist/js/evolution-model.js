@@ -22,6 +22,23 @@ export function stepsProgress(detail) {
   return percent((detail.done ?? []).length, (detail.steps ?? []).length)
 }
 
+export function routineStreak(item, now = new Date()) {
+  const checks = new Set(item.detail.checks ?? [])
+  const interval = item.detail.days === 'daily' ? 1 : 7
+  let day = now
+  while (!routineScheduled(item,day)) {
+    day = addDays(day,-1)
+    if (Math.round((now-day)/86400000)>7) return 0
+  }
+  if (dateKey(day) === dateKey(now) && !checks.has(dateKey(day))) day=addDays(day,-interval)
+  let streak=0
+  while (checks.has(dateKey(day))) {
+    streak++
+    day=addDays(day,-interval)
+  }
+  return streak
+}
+
 export function weeklySummary(tasks, items, now = new Date()) {
   return agendaDays(now, 'week').map(day => {
     const key = dateKey(day)

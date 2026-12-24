@@ -60,9 +60,10 @@ function allowGuestLogin(root) {
   root.querySelector('a').href = loginUrl({ route: '#arquivos' })
 }
 
-export async function mountLibrary(view) {
+export async function mountLibrary(view, initialCategory = '') {
   const root = document.createElement('div')
   root.className = 'library workspace-module'
+  root.dataset.category = initialCategory
   root.innerHTML = `<header class="module-heading"><h1>Biblioteca de arquivos</h1>
     <div class="module-actions"><button class="secondary" type="button" data-trash-mode aria-pressed="false">Lixeira de arquivos</button><button class="secondary" type="button" data-category>Nova categoria</button><label for="library-upload" class="primary library-upload-button">Enviar arquivos</label>
     <input id="library-upload" type="file" accept="${accepts}" multiple></div></header>
@@ -93,6 +94,7 @@ export async function mountLibrary(view) {
   let client, limits, files = [], categoryChoices = categories
   let uploading = false
   let active = false
+  let filesLoaded = false
   fileInput.disabled = true
 
   function display() {
@@ -125,7 +127,8 @@ export async function mountLibrary(view) {
     categoryChoices = [...new Set([...categories, ...custom.map(row => row.name), ...items.map(row => row.category)])]
     const choices = categoryChoices.map(name => [name, name])
     uploadCategory.innerHTML = options(choices, uploadCategory.value || 'Outros')
-    categoryFilter.innerHTML = options([['','Todas'], ...choices], categoryFilter.value)
+    categoryFilter.innerHTML = options([['','Todas'], ...choices], filesLoaded ? categoryFilter.value : initialCategory)
+    filesLoaded = true
     const folders=[...new Set(items.map(item=>item.folder).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'))
     folderFilter.innerHTML=options([['','Todas'],...folders.map(name=>[name,name])],folderFilter.value)
     display()

@@ -2,7 +2,7 @@ import { dateKey } from './dates.js'
 import { brl, cashBalances, cashSummary, investmentPosition, percent, portfolio, total } from './finance-model.js'
 import { escape, options } from './finance-forms.js'
 
-const sections = [['overview', 'Visão geral'], ['cash', 'Financeiro pessoal'], ['investments', 'Investimentos']]
+const sections = [['overview', 'Visão geral'], ['cash', 'Lançamentos'], ['investments', 'Investimentos']]
 const month = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' })
 const monthLabel = value => month.format(new Date(value + '-01T12:00:00Z')).replace('.', '')
 const dates = value => value ? value.split('-').reverse().join('/') : '—'
@@ -138,7 +138,7 @@ function cashView(data, filters, period) {
     <div><strong>${brl(cash.get(row.id))}</strong>${edit('account', row)}</div></li>`).join('') + '</ul>' : empty('Cadastre uma conta para começar a registrar suas movimentações.')
   return actions([button('income', 'Nova entrada', true), button('expense', 'Nova saída'), button('transfer', 'Nova transferência'), button('account', 'Nova conta')]) +
     metrics([metric('Saldo disponível hoje', available), metric('Entradas recebidas', activity.income), metric('Saídas pagas', activity.expenses),
-      metric(filters.month ? 'Economia do mês' : 'Economia no ano', activity.savings), metric('Receitas pendentes', activity.pendingIncome), metric('Despesas pendentes', activity.pendingExpenses)]) +
+      metric(filters.month ? 'Saldo do mês' : 'Saldo do ano', activity.savings), metric('Receitas pendentes', activity.pendingIncome), metric('Despesas pendentes', activity.pendingExpenses)]) +
     '<div class="fin-pair">' + group('Entradas × saídas', chart(comparison, '', 'type')) + group('Gastos por categoria', chart(costs, 'Nenhuma despesa paga.', 'category')) +
     group('Evolução do saldo', chart(trend, '', 'period')) + group('Histórico mensal de entradas e saídas', chart(monthly, '', 'period')) + '</div>' +
     group('Movimentações', history([...transactions, ...transfers.map(row => ({ ...row, kind: 'transfer' }))].sort(eventDate), data)) +
@@ -190,7 +190,7 @@ export function financeView(data, section, filters) {
   const period = getPeriod(filters)
   const bodies = { overview: () => overviewView(data, period), cash: () => cashView(data, filters, period), investments: () => investmentView(data, filters, period) }
   const nav = sections.map(([key, label]) => `<button type="button" class="secondary" data-fin-section="${key}" aria-pressed="${key === section}">${label}</button>`)
-  return `<header class="fin-heading"><h1>Financeiro</h1><button type="button" class="secondary" data-fin-refresh>Atualizar dados</button></header>` +
+  return `<header class="fin-heading"><h1>Finanças</h1><div class="module-actions"><a class="secondary" href="#financeiro?aba=planejamento&amp;secao=recurring">Contas recorrentes e planejamento</a><button type="button" class="secondary" data-fin-refresh>Atualizar dados</button></div></header>` +
     '<nav class="fin-tabs" aria-label="Seções do Financeiro">' + nav.join('') + '</nav>' +
     filtersView(data, filters, section) +
     bodies[section]()

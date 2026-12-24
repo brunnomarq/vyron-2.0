@@ -17,7 +17,7 @@ export function taskPlacement(task, value) {
 export function kanban(tasks, items) {
   const columns = boardColumns(items)
   return `<section aria-label="Quadro Kanban">
-      <div class="module-heading"><h2>Quadro Kanban</h2><a class="secondary" href="#colunas">Personalizar colunas</a></div>
+      <div class="module-heading"><h2>Quadro Kanban</h2><a class="secondary" href="#tarefas?aba=colunas">Personalizar colunas</a></div>
       <div class="evo-board">
         ${columns.map(column=>{
           const cards=tasks.filter(task=>placement(task,columns)===column.id)

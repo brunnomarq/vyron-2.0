@@ -1,20 +1,20 @@
 import { supabaseUrl, supabasePublishableKey } from './auth-config.js?v=4'
 
 export const authConfigured = Boolean(supabaseUrl || supabasePublishableKey)
-const protectedRoutes = new Set(['#dashboard', '#tarefas', '#agenda', '#financeiro', '#arquivos', '#notas', '#estudos', '#diario', '#configuracoes'])
+const protectedRoutes = new Set(['#dashboard', '#tarefas', '#agenda', '#financeiro', '#arquivos', '#caderno', '#planejamento', '#rapidas', '#evolucao', '#conhecimento', '#sistema', '#colunas', '#notas', '#estudos', '#diario', '#configuracoes'])
 let databaseName = 'vyron'
 let supabaseClient
 
 export function dashboardUrl(route = '#dashboard') {
   const url = new URL('../', import.meta.url)
-  url.hash = protectedRoutes.has(route) ? route : '#dashboard'
+  url.hash = typeof route === 'string' && protectedRoutes.has(route.split('?')[0]) ? route : '#dashboard'
   return url
 }
 
 export function loginUrl({ mode, route, reason } = {}) {
   const url = new URL('../login.html', import.meta.url)
   if (mode) url.searchParams.set('modo', mode)
-  if (protectedRoutes.has(route)) url.searchParams.set('voltar', route)
+  if (typeof route === 'string' && protectedRoutes.has(route.split('?')[0])) url.searchParams.set('voltar', route)
   if (reason) url.searchParams.set('motivo', reason)
   return url
 }

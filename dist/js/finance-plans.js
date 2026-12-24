@@ -71,7 +71,7 @@ function project(initial, monthly, months, annual) {
   return Math.round(balance)
 }
 
-export function mountFinancePlans(view, client) {
+export function mountFinancePlans(view, client, initial) {
   const root=document.createElement('section')
   root.className='workspace-module evo-workspace'
   root.innerHTML=`<div class="page-heading"><h1>Planejamento financeiro<span>.</span></h1></div>
@@ -86,7 +86,7 @@ export function mountFinancePlans(view, client) {
   const feedback=root.querySelector('[role=status]')
   const dialog=root.querySelector('dialog')
   const editor=dialog.querySelector('form')
-  let mode='net', records=[], data, editing, pending=false
+  let mode=Object.hasOwn(kinds,initial) ? initial : 'net', records=[], data, editing, pending=false
   const alertWindow = 7
   function render() {
     if(!root.isConnected || !data) return
