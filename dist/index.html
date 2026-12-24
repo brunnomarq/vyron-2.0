@@ -9,7 +9,7 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./finance.css?v=5">
-  <link rel="stylesheet" href="./workspace.css?v=16">
+  <link rel="stylesheet" href="./workspace.css?v=17">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./app-icons/apple-touch.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="./theme.css?v=9">
   <script type="module" src="./js/theme.js?v=12"></script>
   <script type="module" src="./js/pwa.js"></script>
-  <script type="module" src="./js/app-entry.js?v=16"></script>
+  <script type="module" src="./js/app-entry.js?v=17"></script>
 </head>
 <body class="session-pending">
   <p id="access-message" role="status">Preparando seu espaço…</p>
@@ -38,11 +38,9 @@
       <a href="#dashboard" data-route="dashboard"><span data-icon="grid"></span> Dashboard</a>
       <a href="#tarefas" data-route="tarefas"><span data-icon="tasks"></span> Tarefas</a>
       <a href="#agenda" data-route="agenda"><span data-icon="calendar"></span> Agenda</a>
-      <a href="#financeiro" data-route="financeiro"><span data-icon="pulse"></span> Financeiro</a>
+      <a href="#financeiro" data-route="financeiro"><span data-icon="pulse"></span> Finanças</a>
       <a href="#arquivos" data-route="arquivos"><span data-icon="document"></span> Arquivos</a>
-      <a href="#notas" data-route="notas">Notas</a>
-      <a href="#estudos" data-route="estudos">Estudos</a>
-      <a href="#diario" data-route="diario">Diário</a>
+      <a href="#caderno" data-route="caderno"><span data-icon="document"></span> Caderno</a>
       <a href="#configuracoes" data-route="configuracoes"><span data-icon="settings"></span> Configurações</a>
     </nav>
     <div class="sidebar-bottom">
@@ -69,13 +67,6 @@
     <main id="main">
       <p id="connection-banner" role="status" hidden>Sem conexão. As alterações na nuvem precisam de internet.</p>
       <p id="account-status" role="status"></p>
-      <nav class="evo-nav" aria-label="Organização">
-        <a href="#planejamento" data-route="planejamento">Planejamento</a>
-        <a href="#rapidas" data-route="rapidas">Notas rápidas</a>
-        <a href="#evolucao" data-route="evolucao">Evolução</a>
-        <a href="#conhecimento" data-route="conhecimento">Conhecimento</a>
-        <a href="#sistema" data-route="sistema">Central</a>
-      </nav>
       <div id="view" aria-busy="true"><p>Carregando seu espaço…</p></div>
       <footer><strong>VYRON</strong><span>Organize. Evolua. Conquiste.</span></footer>
     </main>
