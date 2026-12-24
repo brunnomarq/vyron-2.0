@@ -190,7 +190,7 @@ export function financeView(data, section, filters) {
   const period = getPeriod(filters)
   const bodies = { overview: () => overviewView(data, period), cash: () => cashView(data, filters, period), investments: () => investmentView(data, filters, period) }
   const nav = sections.map(([key, label]) => `<button type="button" class="secondary" data-fin-section="${key}" aria-pressed="${key === section}">${label}</button>`)
-  return `<header class="fin-heading"><h1>Finanças</h1><div class="module-actions"><a class="secondary" href="#financeiro?aba=planejamento&amp;secao=recurring">Contas recorrentes e planejamento</a><button type="button" class="secondary" data-fin-refresh>Atualizar dados</button></div></header>` +
+  return `<header class="fin-heading"><h1>Finanças</h1><div class="module-actions"><a class="secondary" href="#financeiro?aba=cartoes">Cartões de crédito</a><a class="secondary" href="#financeiro?aba=planejamento&amp;secao=recurring">Contas recorrentes e planejamento</a><button type="button" class="secondary" data-fin-refresh>Atualizar dados</button></div></header>` +
     '<nav class="fin-tabs" aria-label="Seções do Financeiro">' + nav.join('') + '</nav>' +
     filtersView(data, filters, section) +
     bodies[section]()

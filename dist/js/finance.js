@@ -4,7 +4,7 @@ import { dateKey } from './dates.js'
 import { countAccountLinks, financeError, fetchFinance, removeFinance, saveFinance } from './finance-data.js?v=8'
 import { escape, fields, formField, labels, readForm, types } from './finance-forms.js'
 import { brl, simulateFixed } from './finance-model.js'
-import { financeView } from './finance-view.js?v=17'
+import { financeView } from './finance-view.js?v=18'
 
 export function mountFinance(view) {
   const root = document.createElement('div')

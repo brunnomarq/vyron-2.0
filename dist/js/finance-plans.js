@@ -6,7 +6,6 @@ import { checked, rows } from './library-data.js?v=9'
 
 const kinds = {
   subscription:['Assinaturas','assinatura','Valor',true],
-  card:['Cartões','cartão','Limite',false],
   purchase:['Compras planejadas','compra','Preço estimado',true],
   asset:['Bens e ativos','ativo','Valor',false],
   debt:['Dívidas','dívida','Saldo a pagar',true],
@@ -19,7 +18,6 @@ const button = (key,label,id='')=>`<button class="secondary" type="button" data-
 const select = (key,label,options,value)=>`<label>${label}<select name="${key}">${options.map(([key,label])=>`<option value="${key}" ${value===key?'selected':''}>${label}</option>`).join('')}</select></label>`
 const periods = [['month','Mensal'],['quarter','Trimestral'],['year','Anual']]
 const money = (key,label,value,required=true)=>`<label>${label}<input name="${key}" inputmode="decimal" value="${esc(value)}" placeholder="0,00" ${required?'required':''}></label>`
-const days = (key,label,value)=>`<label>${label}<input name="${key}" type="number" min="1" max="31" required value="${esc(value)}"></label>`
 const localDate = value => value ? dayLabel(fromKey(value),{dateStyle:'short'}) : 'Sem vencimento'
 
 function shiftMonth(date, months) {
@@ -42,17 +40,14 @@ function detailsForm(kind,detail={}) {
   if (kind==='subscription' || kind==='recurring') return select('interval','Periodicidade',periods,detail.interval) +
     (kind==='recurring'?select('direction','Tipo',[['expense','Despesa'],['income','Entrada']],detail.direction):'') +
     select('active','Situação',[['yes','Ativa'],['no','Cancelada']],detail.active)
-  if (kind==='card') return `<label>Instituição<input name="institution" maxlength="80" value="${esc(detail.institution)}"></label>` +
-    days('closing','Dia de fechamento',detail.closing)+days('paymentDay','Dia de vencimento',detail.paymentDay)+money('used','Valor utilizado',detail.used!=null?detail.used/100:'')
   if (kind==='purchase') return select('priority','Prioridade',[['normal','Média'],['high','Alta'],['low','Baixa']],detail.priority) +
     select('acquired','Situação',[['no','Planejada'],['yes','Adquirida']],detail.acquired)
   if (kind==='goal') return money('saved','Valor acumulado',detail.saved!=null?detail.saved/100:'')
   return ''
 }
 
-function cardDetails(item) {
+function planDetails(item) {
   const d=item.detail
-  if (item.kind==='card') return `Instituição ${esc(d.institution || '—')} · Fecha dia ${esc(d.closing)} · Vence dia ${esc(d.paymentDay)}<br>Usado ${brl(d.used || 0)} · Disponível ${brl(item.cents-(d.used || 0))}`
   if (item.kind==='subscription' || item.kind==='recurring') {
     if(d.active==='no') return 'Cancelada'
     const date=nextDue(item)
@@ -117,7 +112,7 @@ export function mountFinancePlans(view, client, initial) {
     }else{
       const active=records.filter(item=>item.kind===mode)
       body.innerHTML=`<div class="module-heading"><h2>${kinds[mode][0]}</h2>${button('new','Adicionar '+kinds[mode][1])}</div>
-        <div class="evo-grid">${active.map(item=>`<article class="module-panel evo-card"><h3>${esc(item.title)}</h3><strong>${brl(item.cents)}</strong><p>${cardDetails(item)}</p>
+        <div class="evo-grid">${active.map(item=>`<article class="module-panel evo-card"><h3>${esc(item.title)}</h3><strong>${brl(item.cents)}</strong><p>${planDetails(item)}</p>
           ${mode==='goal' && item.cents>0?`<progress value="${Math.min(item.cents,Number(item.detail.saved)||0)}" max="${item.cents}" aria-label="Progresso financeiro"></progress>`:''}
           <div class="module-actions">${button('edit','Editar',item.id)}${button('delete','Excluir',item.id)}
           ${['subscription','recurring'].includes(mode)&&item.detail.active!=='no'&&item.due?button('pay',item.detail.paid?.includes(nextDue(item))?'Desmarcar pagamento':'Marcar pagamento',item.id):''}
@@ -165,7 +160,6 @@ export function mountFinancePlans(view, client, initial) {
     try{
       const {title,amount,due,...detail}=values
       if(!title.trim())throw new Error('Informe o nome.')
-      if('used' in detail)detail.used=nonNegative(detail.used)
       if('saved' in detail)detail.saved=nonNegative(detail.saved)
       if(editing?.detail.paid)detail.paid=editing.detail.paid
       const row={title:title.trim(),cents:nonNegative(amount),due:due||null,detail}

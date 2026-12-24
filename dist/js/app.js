@@ -1,8 +1,9 @@
 import { authConfigured, getDatabaseName, getSupabaseClient } from './auth-client.js?v=9'
 import { deleteTask, listTasks, listPreferences, savePreference, saveTask, syncLocalTasks, updateTask } from './sync-data.js?v=14'
 import { dateKey, fromKey, moveAgenda } from './dates.js'
-import { mountFinance } from './finance.js?v=17'
-import { mountFinancePlans } from './finance-plans.js?v=17'
+import { mountFinance } from './finance.js?v=18'
+import { mountFinancePlans } from './finance-plans.js?v=18'
+import { mountCards } from './cards.js?v=18'
 import { mountLibrary, openAttachments } from './library.js?v=17'
 import { mountEntries } from './entries.js?v=17'
 import { mountPushSettings } from './push.js?v=10'
@@ -185,15 +186,20 @@ function render() {
       mountThemeSettings(view, authConfigured ? saveTheme : undefined)
       mountPushSettings(view)
     }
-  } else if (route === 'financeiro' && subsection.tab==='planejamento') {
-    nestedModule('financeiro:planejamento',[['financas','Lançamentos e investimentos','#financeiro'],
-      ['planejamento','Contas recorrentes e planejamento','#financeiro?aba=planejamento']], 'planejamento', async host=>{
-      host.textContent='Carregando planejamento financeiro…'
+  } else if (route === 'financeiro' && ['planejamento','cartoes'].includes(subsection.tab)) {
+    const tab=subsection.tab
+    const mode=subsection.mode
+    nestedModule('financeiro:'+tab,[['financas','Lançamentos e investimentos','#financeiro'],
+      ['cartoes','Cartões de crédito','#financeiro?aba=cartoes'],
+      ['planejamento','Contas recorrentes e planejamento','#financeiro?aba=planejamento']], tab, async host=>{
+      host.textContent='Carregando Finanças…'
       try {
         const client=await getSupabaseClient()
-        if (client && host.isConnected) mountFinancePlans(host,client,subsection.mode)
-        else host.textContent='Entre na conta para acessar o planejamento financeiro.'
-      } catch { host.textContent='Não foi possível carregar o planejamento financeiro.' }
+        if (!host.isConnected) return
+        if (!client) host.textContent='Entre na conta para acessar Finanças.'
+        else if (tab==='cartoes') mountCards(host,client)
+        else mountFinancePlans(host,client,mode)
+      } catch { host.textContent='Não foi possível carregar Finanças.' }
     })
   } else if (route === 'financeiro') {
     if (!view.querySelector('.finance')) mountFinance(view)
@@ -238,6 +244,11 @@ function navigate() {
     history.replaceState(history.state,'','#'+target+'?'+params)
   }
   const due = params.get('data')
+  if (requested==='financeiro' && params.get('aba')==='planejamento' && params.get('secao')==='card') {
+    params.set('aba','cartoes')
+    params.delete('secao')
+    history.replaceState(history.state,'','#financeiro?'+params)
+  }
   subsection = { tab:params.get('aba'), subview:params.get('modo'), mode:params.get('secao'), category:params.get('categoria'),
     date:/^\d{4}-\d{2}-\d{2}$/.test(due??'')?due:undefined, create:params.has('novo') }
   openModuleKey=undefined
