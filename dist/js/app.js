@@ -1,8 +1,9 @@
 import { authConfigured, getDatabaseName, getSupabaseClient } from './auth-client.js?v=9'
 import { deleteTask, listTasks, listPreferences, savePreference, saveTask, syncLocalTasks, updateTask } from './sync-data.js?v=14'
 import { dateKey, fromKey, moveAgenda } from './dates.js'
-import { mountFinance } from './finance.js?v=18'
+import { mountFinance } from './finance.js?v=19'
 import { mountFinancePlans } from './finance-plans.js?v=18'
+import { mountReceivables } from './receivables.js?v=19'
 import { mountCards } from './cards.js?v=18'
 import { mountLibrary, openAttachments } from './library.js?v=17'
 import { mountEntries } from './entries.js?v=17'
@@ -186,10 +187,11 @@ function render() {
       mountThemeSettings(view, authConfigured ? saveTheme : undefined)
       mountPushSettings(view)
     }
-  } else if (route === 'financeiro' && ['planejamento','cartoes'].includes(subsection.tab)) {
+  } else if (route === 'financeiro' && ['planejamento','cartoes','receber'].includes(subsection.tab)) {
     const tab=subsection.tab
     const mode=subsection.mode
     nestedModule('financeiro:'+tab,[['financas','Lançamentos e investimentos','#financeiro'],
+      ['receber','Pendências a Receber','#financeiro?aba=receber'],
       ['cartoes','Cartões de crédito','#financeiro?aba=cartoes'],
       ['planejamento','Contas recorrentes e planejamento','#financeiro?aba=planejamento']], tab, async host=>{
       host.textContent='Carregando Finanças…'
@@ -197,6 +199,7 @@ function render() {
         const client=await getSupabaseClient()
         if (!host.isConnected) return
         if (!client) host.textContent='Entre na conta para acessar Finanças.'
+        else if (tab==='receber') mountReceivables(host,client)
         else if (tab==='cartoes') mountCards(host,client)
         else mountFinancePlans(host,client,mode)
       } catch { host.textContent='Não foi possível carregar Finanças.' }
